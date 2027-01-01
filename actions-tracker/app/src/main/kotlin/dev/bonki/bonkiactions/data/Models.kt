@@ -136,6 +136,13 @@ data class RepoActions(
     val checked: Boolean = false,
 )
 
+/** A repository's latest run, linked to its account, for the Runs and Workflows tabs. */
+data class ActivityRun(
+    val owner: String,
+    val repo: Repo,
+    val run: WorkflowRun,
+)
+
 /** "1m 20s" from two ISO-8601 timestamps; [endIso] null means now (a run still in progress). */
 fun durationText(startIso: String?, endIso: String?): String {
     if (startIso.isNullOrBlank()) return ""

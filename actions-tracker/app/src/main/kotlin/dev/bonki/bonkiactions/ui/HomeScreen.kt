@@ -70,6 +70,7 @@ fun HomeScreen(
     onConfirmAddAccount: () -> Unit,
     onDismissAddAccount: () -> Unit,
     onFilterChange: (dev.bonki.bonkiactions.RepoFilter) -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     val ty = MaterialTheme.typography
@@ -90,6 +91,7 @@ fun HomeScreen(
 
     Scaffold(
         containerColor = cs.surfaceContainer,
+        bottomBar = bottomBar,
         topBar = {
             Row(
                 modifier =

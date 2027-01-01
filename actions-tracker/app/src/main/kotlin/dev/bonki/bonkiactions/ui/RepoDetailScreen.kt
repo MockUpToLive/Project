@@ -33,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bonki.bonkiactions.R
+import dev.bonki.bonkiactions.RunFilter
 import dev.bonki.bonkiactions.TrackerUiState
 import dev.bonki.bonkiactions.data.Repo
 import dev.bonki.bonkiactions.data.RunState
@@ -50,6 +51,7 @@ fun RepoDetailScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onOpenRun: (WorkflowRun) -> Unit,
+    onRunFilterChange: (RunFilter) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val ty = MaterialTheme.typography
@@ -138,16 +140,34 @@ fun RepoDetailScreen(
                     }
                     items(state.workflows, key = { it.id }) { workflow -> WorkflowRow(workflow) }
 
+                    val visibleRuns =
+                        state.runs.filter { run ->
+                            when (state.detailRunFilter) {
+                                RunFilter.All -> true
+                                RunFilter.Running -> run.state == RunState.Running || run.state == RunState.Queued
+                                RunFilter.Passed -> run.state == RunState.Success
+                                RunFilter.Failed -> run.state == RunState.Failure
+                            }
+                        }
+                    val passed = state.runs.count { it.state == RunState.Success }
+                    val failed = state.runs.count { it.state == RunState.Failure }
                     item {
                         SectionHeader(
-                            text = "Recent runs · ${state.runs.size}",
+                            text = "Recent runs · ${state.runs.size} · $passed passed · $failed failed",
                             modifier = Modifier.padding(top = 12.dp),
                         )
                     }
+                    if (state.runs.isNotEmpty()) {
+                        item {
+                            RunFilterRow(selected = state.detailRunFilter, onSelect = onRunFilterChange)
+                        }
+                    }
                     if (state.runs.isEmpty()) {
                         item { EmptyHint("No workflow runs yet.") }
+                    } else if (visibleRuns.isEmpty()) {
+                        item { EmptyHint("No runs match this filter.") }
                     }
-                    items(state.runs, key = { it.id }) { run ->
+                    items(visibleRuns, key = { it.id }) { run ->
                         RunRow(run = run, onOpen = { onOpenRun(run) })
                     }
                 }

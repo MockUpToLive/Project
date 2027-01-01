@@ -3,6 +3,7 @@ package dev.bonki.bonkiactions
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.bonki.bonkiactions.data.ActivityRun
 import dev.bonki.bonkiactions.data.GitHubApi
 import dev.bonki.bonkiactions.data.GitHubApiException
 import dev.bonki.bonkiactions.data.GitHubUser
@@ -34,6 +35,13 @@ enum class RepoFilter(val label: String) {
     NoRuns("No runs"),
 }
 
+enum class RunFilter(val label: String) {
+    All("All"),
+    Running("Running"),
+    Passed("Passed"),
+    Failed("Failed"),
+}
+
 data class TrackerUiState(
     val accounts: List<String> = emptyList(),
     val usernameInput: String = "",
@@ -60,6 +68,11 @@ data class TrackerUiState(
     val runLoading: Boolean = false,
     val runError: String? = null,
     val runLive: Boolean = false,
+    val detailRunFilter: RunFilter = RunFilter.All,
+    val activity: List<ActivityRun> = emptyList(),
+    val activityLoading: Boolean = false,
+    val activityError: String? = null,
+    val activityFilter: RunFilter = RunFilter.All,
 )
 
 private const val MAX_RUNS_CHECKED = 30
@@ -73,6 +86,8 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     private var accountJob: Job? = null
     private var detailJob: Job? = null
     private var runJob: Job? = null
+    private var activityJob: Job? = null
+    private var activityLoaded = false
 
     init {
         GitHubApi.init(app)
@@ -131,6 +146,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         store.addAccount(login)
         _state.update { it.copy(accounts = store.accounts, showAddAccount = false, usernameInput = login) }
         scheduleNotifications()
+        if (activityLoaded) loadActivity()
         loadAccount(login)
     }
 
@@ -147,6 +163,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         val active = _state.value.user?.login
         _state.update { it.copy(accounts = accounts, selectedRun = null, selectedRepo = null) }
         scheduleNotifications()
+        if (activityLoaded) loadActivity()
         if (active.equals(login, ignoreCase = true) || accounts.none { it.equals(active, ignoreCase = true) }) {
             accountJob?.cancel()
             detailJob?.cancel()
@@ -226,6 +243,86 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() {
         val login = _state.value.user?.login ?: _state.value.usernameInput.trim()
         if (login.isNotEmpty()) loadAccount(login)
+        if (activityLoaded) loadActivity()
+    }
+
+    /** Loads the Runs and Workflows tabs once, when the user first opens them. */
+    fun ensureActivityLoaded() {
+        if (!activityLoaded && !_state.value.activityLoading) loadActivity()
+    }
+
+    fun onActivityFilterChange(filter: RunFilter) {
+        _state.update { it.copy(activityFilter = filter) }
+    }
+
+    fun onDetailRunFilterChange(filter: RunFilter) {
+        _state.update { it.copy(detailRunFilter = filter) }
+    }
+
+    /** Opens the run of a repository from the Runs or Workflows tab. */
+    fun openActivityRun(item: ActivityRun) {
+        detailJob?.cancel()
+        runJob?.cancel()
+        _state.update {
+            it.copy(selectedRepo = item.repo, workflows = emptyList(), runs = emptyList(), detailError = null)
+        }
+        openRun(item.run)
+    }
+
+    /** Latest finished or active run of each tracked account's recent repositories, for the Runs tab. */
+    fun loadActivity() {
+        activityJob?.cancel()
+        val accounts = _state.value.accounts
+        if (accounts.isEmpty()) {
+            activityLoaded = true
+            _state.update { it.copy(activity = emptyList(), activityLoading = false, activityError = null) }
+            return
+        }
+        activityJob =
+            viewModelScope.launch {
+                _state.update { it.copy(activityLoading = true, activityError = null) }
+                val items = mutableListOf<ActivityRun>()
+                var failures = 0
+                for (login in accounts.take(5)) {
+                    if (!isActive) return@launch
+                    try {
+                        val repos = withContext(Dispatchers.IO) { GitHubApi.getRepos(login) }
+                        for (repo in repos.take(6)) {
+                            if (!isActive) return@launch
+                            try {
+                                val (run, _) =
+                                    withContext(Dispatchers.IO) { GitHubApi.getLatestRun(login, repo.name) }
+                                if (run != null) {
+                                    items += ActivityRun(owner = login, repo = repo, run = run)
+                                    val sorted = items.sortedByDescending { it.run.updatedAt.ifBlank { it.run.createdAt } }
+                                    _state.update { it.copy(activity = sorted) }
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                failures++
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        failures++
+                    }
+                }
+                activityLoaded = true
+                _state.update {
+                    it.copy(
+                        activity = items.sortedByDescending { item -> item.run.updatedAt.ifBlank { item.run.createdAt } },
+                        activityLoading = false,
+                        activityError =
+                            if (items.isEmpty() && failures > 0) {
+                                "Could not load recent runs. Check your network and try again."
+                            } else {
+                                null
+                            },
+                    )
+                }
+            }
     }
 
     fun loadAccount(rawUsername: String) {
@@ -308,6 +405,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 selectedRepo = repo,
                 selectedRun = null,
+                detailRunFilter = RunFilter.All,
                 detailLoading = true,
                 workflows = emptyList(),
                 runs = emptyList(),
@@ -317,7 +415,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         detailJob =
             viewModelScope.launch {
                 try {
-                    val owner = _state.value.user?.login ?: repo.fullName.substringBefore('/')
+                    val owner = repo.fullName.substringBefore('/').ifBlank { _state.value.user?.login.orEmpty() }
                     val (workflows, runs) =
                         withContext(Dispatchers.IO) {
                             GitHubApi.getWorkflows(owner, repo.name) to GitHubApi.getRuns(owner, repo.name)
@@ -349,7 +447,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     fun openRun(run: WorkflowRun) {
         runJob?.cancel()
         val repo = _state.value.selectedRepo ?: return
-        val owner = _state.value.user?.login ?: repo.fullName.substringBefore('/')
+        val owner = repo.fullName.substringBefore('/').ifBlank { _state.value.user?.login.orEmpty() }
         _state.update {
             it.copy(
                 selectedRun = run,

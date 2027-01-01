@@ -15,6 +15,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,11 +29,18 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.bonki.bonkiactions.theme.BonkiActionsTheme
+import dev.bonki.bonkiactions.ui.AppBottomBar
 import dev.bonki.bonkiactions.ui.CookieLoginScreen
 import dev.bonki.bonkiactions.ui.HomeScreen
+import dev.bonki.bonkiactions.ui.MoreTabScreen
 import dev.bonki.bonkiactions.ui.RepoDetailScreen
 import dev.bonki.bonkiactions.ui.RunDetailScreen
-import dev.bonki.bonkiactions.ui.SettingsSheet
+import dev.bonki.bonkiactions.ui.RunsTabScreen
+import dev.bonki.bonkiactions.ui.WorkflowsTabScreen
+
+private const val TAB_REPOS = 0
+private const val TAB_RUNS = 1
+private const val TAB_WORKFLOWS = 2
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,12 +65,17 @@ class MainActivity : ComponentActivity() {
                         controller.isAppearanceLightNavigationBars = !dark
                     }
                 }
-                var showSettings by rememberSaveable { mutableStateOf(false) }
+                var tab by rememberSaveable { mutableStateOf(TAB_REPOS) }
                 var showLogin by rememberSaveable { mutableStateOf(false) }
                 val permissionLauncher =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                         if (granted) viewModel.setNotificationsEnabled(true)
                     }
+
+                // The Runs and Workflows tabs load data the first time they open.
+                LaunchedEffect(tab, state.accounts) {
+                    if (tab == TAB_RUNS || tab == TAB_WORKFLOWS) viewModel.ensureActivityLoaded()
+                }
 
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -69,7 +83,14 @@ class MainActivity : ComponentActivity() {
                 ) {
                     val selectedRun = state.selectedRun
                     val selectedRepo = state.selectedRepo
-                    val owner = state.user?.login ?: selectedRepo?.fullName?.substringBefore('/') ?: ""
+                    val owner =
+                        selectedRepo?.fullName?.substringBefore('/')?.takeIf { it.isNotBlank() }
+                            ?: state.user?.login
+                            ?: ""
+
+                    val bottomBar: @Composable () -> Unit = {
+                        AppBottomBar(selected = tab, onSelect = { tab = it })
+                    }
 
                     when {
                         showLogin -> {
@@ -99,53 +120,71 @@ class MainActivity : ComponentActivity() {
                                 onBack = viewModel::closeRepo,
                                 onRetry = viewModel::reloadDetail,
                                 onOpenRun = viewModel::openRun,
+                                onRunFilterChange = viewModel::onDetailRunFilterChange,
                             )
                             BackHandler(onBack = viewModel::closeRepo)
                         }
                         else -> {
-                            HomeScreen(
-                                state = state,
-                                onUsernameChange = viewModel::onUsernameChange,
-                                onSubmit = viewModel::submitUsername,
-                                onRefresh = viewModel::refresh,
-                                onOpenRepo = viewModel::openRepo,
-                                onOpenSettings = { showSettings = true },
-                                onSwitchAccount = viewModel::switchAccount,
-                                onAddAccount = viewModel::openAddAccount,
-                                onNewAccountInputChange = viewModel::onNewAccountInputChange,
-                                onConfirmAddAccount = viewModel::confirmAddAccount,
-                                onDismissAddAccount = viewModel::dismissAddAccount,
-                                onFilterChange = viewModel::onFilterChange,
-                            )
+                            when (tab) {
+                                TAB_RUNS -> {
+                                    RunsTabScreen(
+                                        state = state,
+                                        bottomBar = bottomBar,
+                                        onRefresh = viewModel::refresh,
+                                        onFilterChange = viewModel::onActivityFilterChange,
+                                        onOpenRun = viewModel::openActivityRun,
+                                    )
+                                }
+                                TAB_WORKFLOWS -> {
+                                    WorkflowsTabScreen(
+                                        state = state,
+                                        bottomBar = bottomBar,
+                                        onRefresh = viewModel::refresh,
+                                        onOpenRepo = viewModel::openRepo,
+                                    )
+                                }
+                                3 -> {
+                                    MoreTabScreen(
+                                        state = state,
+                                        bottomBar = bottomBar,
+                                        onThemeChange = viewModel::onThemeChange,
+                                        onNotificationsChange = { enabled ->
+                                            val needsPermission =
+                                                enabled &&
+                                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+                                                    PackageManager.PERMISSION_GRANTED
+                                            if (needsPermission) {
+                                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            } else {
+                                                viewModel.setNotificationsEnabled(enabled)
+                                            }
+                                        },
+                                        onRemoveAccount = viewModel::removeAccount,
+                                        onSignIn = { showLogin = true },
+                                        onSignOut = viewModel::signOutCookie,
+                                    )
+                                }
+                                else -> {
+                                    HomeScreen(
+                                        state = state,
+                                        onUsernameChange = viewModel::onUsernameChange,
+                                        onSubmit = viewModel::submitUsername,
+                                        onRefresh = viewModel::refresh,
+                                        onOpenRepo = viewModel::openRepo,
+                                        onOpenSettings = { tab = 3 },
+                                        onSwitchAccount = viewModel::switchAccount,
+                                        onAddAccount = viewModel::openAddAccount,
+                                        onNewAccountInputChange = viewModel::onNewAccountInputChange,
+                                        onConfirmAddAccount = viewModel::confirmAddAccount,
+                                        onDismissAddAccount = viewModel::dismissAddAccount,
+                                        onFilterChange = viewModel::onFilterChange,
+                                        bottomBar = bottomBar,
+                                    )
+                                }
+                            }
                         }
                     }
-                }
-
-                if (showSettings) {
-                    SettingsSheet(
-                        state = state,
-                        onThemeChange = viewModel::onThemeChange,
-                        onNotificationsChange = { enabled ->
-                            val needsPermission =
-                                enabled &&
-                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-                                    PackageManager.PERMISSION_GRANTED
-                            if (needsPermission) {
-                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                viewModel.setNotificationsEnabled(enabled)
-                            }
-                        },
-                        onRemoveAccount = viewModel::removeAccount,
-                        onSignIn = {
-                            showSettings = false
-                            showLogin = true
-                        },
-                        onSignOut = viewModel::signOutCookie,
-                        onDone = { showSettings = false },
-                        onDismiss = { showSettings = false },
-                    )
                 }
             }
         }

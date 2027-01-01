@@ -107,7 +107,7 @@ fun RunDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item { RunHero(run = run, live = state.runLive) }
-                item { RunMeta(run = run) }
+                item { RunMeta(run = run, jobs = state.runJobs) }
 
                 if (state.runLoading && state.runJobs.isEmpty()) {
                     item {
@@ -132,10 +132,23 @@ fun RunDetailScreen(
                 }
 
                 if (state.runJobs.isNotEmpty()) {
+                    val doneJobs = state.runJobs.count { it.state == RunState.Success || it.state == RunState.Failure }
+                    val failedJobs = state.runJobs.count { it.state == RunState.Failure }
+                    val stepCount = state.runJobs.sumOf { it.steps.size }
+                    val doneSteps = state.runJobs.sumOf { job -> job.steps.count { it.state == RunState.Success || it.state == RunState.Failure } }
                     item {
                         SectionHeader(
-                            text = "Jobs · ${state.runJobs.size}",
+                            text = "Jobs · ${state.runJobs.size} · $doneJobs done · $failedJobs failed",
                             modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    item {
+                        ProgressCard(
+                            doneJobs = doneJobs,
+                            totalJobs = state.runJobs.size,
+                            doneSteps = doneSteps,
+                            totalSteps = stepCount,
+                            live = state.runLive,
                         )
                     }
                     items(state.runJobs, key = { it.id }) { job -> JobCard(job) }
@@ -195,16 +208,31 @@ private fun RunHero(run: WorkflowRun, live: Boolean) {
                         style = ty.labelMedium,
                     )
                 }
+                val heroDuration =
+                    durationText(
+                        run.startedAt ?: run.createdAt,
+                        if (run.isFinished) run.updatedAt else null,
+                    )
+                if (heroDuration.isNotBlank()) {
+                    Text("· $heroDuration", style = ty.labelMedium)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun RunMeta(run: WorkflowRun) {
+private fun RunMeta(run: WorkflowRun, jobs: List<WorkflowJob>) {
     val cs = MaterialTheme.colorScheme
     val ty = MaterialTheme.typography
-    val duration = durationText(run.startedAt ?: run.createdAt, if (run.status.equals("completed", ignoreCase = true)) run.updatedAt else null)
+    val duration = durationText(run.startedAt ?: run.createdAt, if (run.isFinished) run.updatedAt else null)
+    val steps = jobs.sumOf { it.steps.size }
+    val jobsValue =
+        if (jobs.isEmpty()) {
+            "—"
+        } else {
+            "${jobs.size}${if (steps > 0) " · $steps steps" else ""}"
+        }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -213,11 +241,59 @@ private fun RunMeta(run: WorkflowRun) {
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MetaRow("Workflow", run.name)
+            MetaRow("Run number", "#${run.runNumber}")
+            MetaRow("Run ID", run.id.toString())
             MetaRow("Branch", run.branch.ifBlank { "—" })
             MetaRow("Event", run.event.ifBlank { "—" })
             MetaRow("Actor", run.actor ?: "—")
+            MetaRow("Jobs", jobsValue)
+            MetaRow("Created", relativeTime(run.createdAt).ifBlank { "—" })
             MetaRow("Started", relativeTime(run.startedAt ?: run.createdAt).ifBlank { "—" })
             MetaRow("Duration", duration.ifBlank { "—" })
+            MetaRow("Status", run.state.label)
+        }
+    }
+}
+
+/** How far the run is: finished jobs and finished steps of all jobs. */
+@Composable
+private fun ProgressCard(
+    doneJobs: Int,
+    totalJobs: Int,
+    doneSteps: Int,
+    totalSteps: Int,
+    live: Boolean,
+) {
+    val cs = MaterialTheme.colorScheme
+    val ty = MaterialTheme.typography
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = cs.surfaceContainer,
+        contentColor = cs.onSurface,
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = if (live) "Progress · live" else "Progress",
+                style = ty.titleSmallEmphasized,
+                color = cs.primary,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProgressStat("Jobs done", "$doneJobs / $totalJobs", Modifier.weight(1f))
+                ProgressStat("Steps done", "$doneSteps / $totalSteps", Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProgressStat(label: String, value: String, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    val ty = MaterialTheme.typography
+    Surface(modifier = modifier, shape = MaterialTheme.shapes.medium, color = cs.surfaceContainerHigh) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(value, style = ty.titleLargeEmphasized, color = cs.onSurface)
+            Text(label, style = ty.labelMedium, color = cs.onSurfaceVariant, maxLines = 1)
         }
     }
 }
@@ -273,7 +349,14 @@ private fun JobCard(job: WorkflowJob) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     val runner = job.runnerName?.takeIf { it.isNotBlank() }
-                    val meta = listOfNotNull(runner, duration.takeIf { it.isNotBlank() }).joinToString(" · ")
+                    val stepCount =
+                        if (job.steps.isEmpty()) {
+                            null
+                        } else {
+                            val doneSteps = job.steps.count { it.state == RunState.Success || it.state == RunState.Failure }
+                            "$doneSteps / ${job.steps.size} steps"
+                        }
+                    val meta = listOfNotNull(runner, stepCount, duration.takeIf { it.isNotBlank() }).joinToString(" · ")
                     if (meta.isNotEmpty()) {
                         Text(
                             text = meta,

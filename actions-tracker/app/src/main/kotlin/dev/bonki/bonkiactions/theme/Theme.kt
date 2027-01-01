@@ -47,10 +47,16 @@ object BonkiSizes {
 @Composable
 fun BonkiActionsTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    pitchBlack: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     MaterialExpressiveTheme(
-        colorScheme = if (darkTheme) BonkiDarkColorScheme else BonkiLightColorScheme,
+        colorScheme =
+            when {
+                pitchBlack -> BonkiBlackColorScheme
+                darkTheme -> BonkiDarkColorScheme
+                else -> BonkiLightColorScheme
+            },
         motionScheme = MotionScheme.expressive(),
         shapes = BonkiActionsShapes,
         typography = remember { bonkiActionsTypography() },

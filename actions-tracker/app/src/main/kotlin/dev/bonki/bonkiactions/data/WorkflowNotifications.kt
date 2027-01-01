@@ -13,9 +13,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequest
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.bonki.bonkiactions.MainActivity
@@ -28,6 +28,9 @@ import java.util.concurrent.TimeUnit
 object WorkflowNotifications {
     private const val WORK_NAME = "bonki_workflow_run_checks"
 
+    /** Delay between two checks. Android limits periodic work to 15 minutes, so one-time work chains itself. */
+    const val CHECK_INTERVAL_MINUTES = 1L
+
     fun schedule(context: Context, enabled: Boolean) {
         val workManager = WorkManager.getInstance(context)
         if (!enabled) {
@@ -36,10 +39,11 @@ object WorkflowNotifications {
         }
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val request =
-            PeriodicWorkRequest.Builder(WorkflowCheckWorker::class.java, 30, TimeUnit.MINUTES)
+            OneTimeWorkRequestBuilder<WorkflowCheckWorker>()
                 .setConstraints(constraints)
+                .setInitialDelay(CHECK_INTERVAL_MINUTES, TimeUnit.MINUTES)
                 .build()
-        workManager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
+        workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
     fun ensureChannel(context: Context) {
@@ -102,9 +106,10 @@ object WorkflowNotifications {
 }
 
 /**
- * Checks the latest run of the tracked accounts' most recently pushed repositories, every 30
- * minutes, with public GitHub data only. A run counts as new when its id differs from the last
+ * Checks the latest run of the tracked accounts' most recently pushed repositories, every
+ * minute, with public GitHub data only. A run counts as new when its id differs from the last
  * one seen; the first check only records the current ids, so it does not alert for old runs.
+ * Each check queues the next one, 1 minute later.
  */
 class WorkflowCheckWorker(
     appContext: Context,
@@ -137,6 +142,8 @@ class WorkflowCheckWorker(
             }
         }
         if (changed) store.seenRuns = seen
+        // Queue the next check, 1 minute from now. This keeps the loop going after the app closes.
+        WorkflowNotifications.schedule(applicationContext, store.notificationsEnabled && store.accounts.isNotEmpty())
         return Result.success()
     }
 }

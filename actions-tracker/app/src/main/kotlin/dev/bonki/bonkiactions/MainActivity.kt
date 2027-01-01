@@ -57,13 +57,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: TrackerViewModel = viewModel()
             val state by viewModel.state.collectAsState()
+            val pitchBlack = state.themeMode == 3
             val dark =
                 when (state.themeMode) {
                     1 -> false
-                    2 -> true
+                    2, 3 -> true
                     else -> isSystemInDarkTheme()
                 }
-            BonkiActionsTheme(darkTheme = dark) {
+            BonkiActionsTheme(darkTheme = dark, pitchBlack = pitchBlack) {
                 val view = LocalView.current
                 if (!view.isInEditMode) {
                     SideEffect {

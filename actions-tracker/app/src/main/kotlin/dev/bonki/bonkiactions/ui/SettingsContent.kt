@@ -1,10 +1,12 @@
 package dev.bonki.bonkiactions.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -144,8 +146,8 @@ fun SettingsContent(
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text("Workflow run alerts", style = ty.titleMedium)
                     Text(
-                        "Every 30 minutes the app checks up to 3 accounts and alerts when a run finishes. " +
-                            "Everything runs on the device.",
+                        "Every minute the app checks up to 3 accounts and alerts when a run finishes. " +
+                            "Android may delay checks when the phone is idle. Everything runs on the device.",
                         style = ty.bodySmall,
                         color = cs.onSurfaceVariant,
                     )
@@ -197,8 +199,11 @@ fun SettingsContent(
 
         // Theme
         Text("Theme", style = ty.titleSmallEmphasized, color = cs.primary)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("System", "Light", "Dark").forEachIndexed { index, label ->
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf("System", "Light", "Dark", "Pitch black").forEachIndexed { index, label ->
                 val selected = state.themeMode == index
                 Surface(
                     onClick = { onThemeChange(index) },
@@ -209,7 +214,8 @@ fun SettingsContent(
                     Text(
                         text = label,
                         style = if (selected) ty.labelLargeEmphasized else ty.labelLarge,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        maxLines = 1,
                     )
                 }
             }
@@ -227,7 +233,7 @@ fun SettingsContent(
                 Text("BonkiActions", style = ty.titleMediumEmphasized)
                 Text(
                     "A GitHub Actions workflow tracker. It reads public github.com pages, keeps a local " +
-                        "page cache, checks for new runs every 30 minutes and posts local notifications.",
+                        "page cache, checks for new runs every minute and posts local notifications.",
                     style = ty.bodySmall,
                     color = cs.onSurfaceVariant,
                 )

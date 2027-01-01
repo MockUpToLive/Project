@@ -111,6 +111,27 @@ val BonkiDarkColorScheme: ColorScheme = darkColorScheme(
     onTertiaryFixedVariant = Color(0xFF4E3E6E),
 )
 
+/** Pitch black scheme: the dark palette on pure black backgrounds, for AMOLED screens. */
+val BonkiBlackColorScheme: ColorScheme =
+    BonkiDarkColorScheme.copy(
+        background = Color(0xFF000000),
+        onBackground = Color(0xFFE6E6EA),
+        surface = Color(0xFF000000),
+        onSurface = Color(0xFFE6E6EA),
+        surfaceVariant = Color(0xFF26262C),
+        onSurfaceVariant = Color(0xFFBFC1CC),
+        surfaceTint = Color(0xFFB4C5FF),
+        surfaceBright = Color(0xFF26262C),
+        surfaceContainer = Color(0xFF0D0D10),
+        surfaceContainerHigh = Color(0xFF17171B),
+        surfaceContainerHighest = Color(0xFF212126),
+        surfaceContainerLow = Color(0xFF08080A),
+        surfaceContainerLowest = Color(0xFF000000),
+        surfaceDim = Color(0xFF000000),
+        outline = Color(0xFF8D909F),
+        outlineVariant = Color(0xFF2E2E34),
+    )
+
 /** A container/content pair for a status badge, as BonkiGram's CategoryColors pair. */
 @Immutable
 data class StatusColors(val container: Color, val content: Color)

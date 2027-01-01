@@ -287,20 +287,24 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                     if (!isActive) return@launch
                     try {
                         val repos = withContext(Dispatchers.IO) { GitHubApi.getRepos(login) }
-                        for (repo in repos.take(6)) {
+                        val recent = repos.take(6)
+                        for ((index, repo) in recent.withIndex()) {
                             if (!isActive) return@launch
                             try {
                                 val (run, _) =
                                     withContext(Dispatchers.IO) { GitHubApi.getLatestRun(login, repo.name) }
                                 if (run != null) {
                                     items += ActivityRun(owner = login, repo = repo, run = run)
-                                    val sorted = items.sortedByDescending { it.run.updatedAt.ifBlank { it.run.createdAt } }
-                                    _state.update { it.copy(activity = sorted) }
                                 }
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
                                 failures++
+                            }
+                            // Update the list in groups of 3 to cut redraws during loading.
+                            if ((index + 1) % 3 == 0 || index == recent.lastIndex) {
+                                val sorted = items.sortedByDescending { it.run.updatedAt.ifBlank { it.run.createdAt } }
+                                _state.update { it.copy(activity = sorted) }
                             }
                         }
                     } catch (e: CancellationException) {
@@ -355,29 +359,34 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     }
                     // Latest run of the most recently pushed repositories, read from their public Actions page.
-                    for ((index, repo) in repos.take(MAX_RUNS_CHECKED).withIndex()) {
+                    // Results are batched in groups of 3 so the list does not redraw for every repository.
+                    val checkList = repos.take(MAX_RUNS_CHECKED)
+                    val results = mutableMapOf<Long, Pair<WorkflowRun?, Int>>()
+                    for ((index, repo) in checkList.withIndex()) {
                         if (!isActive) return@launch
                         try {
-                            val (run, total) =
+                            results[repo.id] =
                                 withContext(Dispatchers.IO) { GitHubApi.getLatestRun(user.login, repo.name) }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // Keep going: one repository that fails does not stop the others.
+                            results[repo.id] = null to 0
+                        }
+                        val last = index == checkList.lastIndex
+                        if ((index + 1) % 3 == 0 || last) {
+                            val snapshot = results.toMap()
                             _state.update { s ->
                                 s.copy(
                                     repos =
-                                        s.repos.map {
-                                            if (it.repo.id == repo.id) {
-                                                it.copy(latestRun = run, totalRuns = total, checked = true)
+                                        s.repos.map { item ->
+                                            val result = snapshot[item.repo.id]
+                                            if (result != null) {
+                                                item.copy(latestRun = result.first, totalRuns = result.second, checked = true)
                                             } else {
-                                                it
+                                                item
                                             }
                                         },
-                                    loadedRuns = index + 1,
-                                )
-                            }
-                        } catch (e: Exception) {
-                            // Keep going: one repository that fails does not stop the others.
-                            _state.update { s ->
-                                s.copy(
-                                    repos = s.repos.map { if (it.repo.id == repo.id) it.copy(checked = true) else it },
                                     loadedRuns = index + 1,
                                 )
                             }

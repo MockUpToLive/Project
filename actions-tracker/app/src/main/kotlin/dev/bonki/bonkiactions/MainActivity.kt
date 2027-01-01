@@ -11,11 +11,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -23,7 +29,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -88,10 +96,6 @@ class MainActivity : ComponentActivity() {
                             ?: state.user?.login
                             ?: ""
 
-                    val bottomBar: @Composable () -> Unit = {
-                        AppBottomBar(selected = tab, onSelect = { tab = it })
-                    }
-
                     when {
                         showLogin -> {
                             CookieLoginScreen(
@@ -125,63 +129,88 @@ class MainActivity : ComponentActivity() {
                             BackHandler(onBack = viewModel::closeRepo)
                         }
                         else -> {
-                            when (tab) {
-                                TAB_RUNS -> {
-                                    RunsTabScreen(
-                                        state = state,
-                                        bottomBar = bottomBar,
-                                        onRefresh = viewModel::refresh,
-                                        onFilterChange = viewModel::onActivityFilterChange,
-                                        onOpenRun = viewModel::openActivityRun,
-                                    )
+                            val motion = MaterialTheme.motionScheme
+                            val spatial = motion.defaultSpatialSpec<IntOffset>()
+                            val effects = motion.defaultEffectsSpec<Float>()
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                AnimatedContent(
+                                    targetState = tab,
+                                    transitionSpec = {
+                                        val forward = targetState > initialState
+                                        if (forward) {
+                                            (slideInHorizontally(spatial) { it / 6 } + fadeIn(effects)) togetherWith
+                                                (slideOutHorizontally(spatial) { -it / 6 } + fadeOut(effects))
+                                        } else {
+                                            (slideInHorizontally(spatial) { -it / 6 } + fadeIn(effects)) togetherWith
+                                                (slideOutHorizontally(spatial) { it / 6 } + fadeOut(effects))
+                                        }
+                                    },
+                                    label = "tab",
+                                ) { currentTab ->
+                                    when (currentTab) {
+                                        TAB_RUNS -> {
+                                            RunsTabScreen(
+                                                state = state,
+                                                bottomBar = {},
+                                                onRefresh = viewModel::refresh,
+                                                onFilterChange = viewModel::onActivityFilterChange,
+                                                onOpenRun = viewModel::openActivityRun,
+                                            )
+                                        }
+                                        TAB_WORKFLOWS -> {
+                                            WorkflowsTabScreen(
+                                                state = state,
+                                                bottomBar = {},
+                                                onRefresh = viewModel::refresh,
+                                                onOpenRepo = viewModel::openRepo,
+                                            )
+                                        }
+                                        3 -> {
+                                            MoreTabScreen(
+                                                state = state,
+                                                bottomBar = {},
+                                                onThemeChange = viewModel::onThemeChange,
+                                                onNotificationsChange = { enabled ->
+                                                    val needsPermission =
+                                                        enabled &&
+                                                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                                            ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) !=
+                                                            PackageManager.PERMISSION_GRANTED
+                                                    if (needsPermission) {
+                                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                    } else {
+                                                        viewModel.setNotificationsEnabled(enabled)
+                                                    }
+                                                },
+                                                onRemoveAccount = viewModel::removeAccount,
+                                                onSignIn = { showLogin = true },
+                                                onSignOut = viewModel::signOutCookie,
+                                            )
+                                        }
+                                        else -> {
+                                            HomeScreen(
+                                                state = state,
+                                                onUsernameChange = viewModel::onUsernameChange,
+                                                onSubmit = viewModel::submitUsername,
+                                                onRefresh = viewModel::refresh,
+                                                onOpenRepo = viewModel::openRepo,
+                                                onOpenSettings = { tab = 3 },
+                                                onSwitchAccount = viewModel::switchAccount,
+                                                onAddAccount = viewModel::openAddAccount,
+                                                onNewAccountInputChange = viewModel::onNewAccountInputChange,
+                                                onConfirmAddAccount = viewModel::confirmAddAccount,
+                                                onDismissAddAccount = viewModel::dismissAddAccount,
+                                                onFilterChange = viewModel::onFilterChange,
+                                                bottomBar = {},
+                                            )
+                                        }
+                                    }
                                 }
-                                TAB_WORKFLOWS -> {
-                                    WorkflowsTabScreen(
-                                        state = state,
-                                        bottomBar = bottomBar,
-                                        onRefresh = viewModel::refresh,
-                                        onOpenRepo = viewModel::openRepo,
-                                    )
-                                }
-                                3 -> {
-                                    MoreTabScreen(
-                                        state = state,
-                                        bottomBar = bottomBar,
-                                        onThemeChange = viewModel::onThemeChange,
-                                        onNotificationsChange = { enabled ->
-                                            val needsPermission =
-                                                enabled &&
-                                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-                                                    PackageManager.PERMISSION_GRANTED
-                                            if (needsPermission) {
-                                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                            } else {
-                                                viewModel.setNotificationsEnabled(enabled)
-                                            }
-                                        },
-                                        onRemoveAccount = viewModel::removeAccount,
-                                        onSignIn = { showLogin = true },
-                                        onSignOut = viewModel::signOutCookie,
-                                    )
-                                }
-                                else -> {
-                                    HomeScreen(
-                                        state = state,
-                                        onUsernameChange = viewModel::onUsernameChange,
-                                        onSubmit = viewModel::submitUsername,
-                                        onRefresh = viewModel::refresh,
-                                        onOpenRepo = viewModel::openRepo,
-                                        onOpenSettings = { tab = 3 },
-                                        onSwitchAccount = viewModel::switchAccount,
-                                        onAddAccount = viewModel::openAddAccount,
-                                        onNewAccountInputChange = viewModel::onNewAccountInputChange,
-                                        onConfirmAddAccount = viewModel::confirmAddAccount,
-                                        onDismissAddAccount = viewModel::dismissAddAccount,
-                                        onFilterChange = viewModel::onFilterChange,
-                                        bottomBar = bottomBar,
-                                    )
-                                }
+                                AppBottomBar(
+                                    selected = tab,
+                                    onSelect = { tab = it },
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                )
                             }
                         }
                     }

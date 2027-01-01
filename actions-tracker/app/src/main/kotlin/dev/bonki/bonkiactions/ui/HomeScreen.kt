@@ -541,7 +541,7 @@ private fun RepoRow(
                         color = cs.onSurfaceVariant,
                     )
                 } else if (!item.checked && fetchingRuns) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text("Checking…", style = ty.labelSmall, color = cs.onSurfaceVariant)
                 } else {
                     Text("No runs", style = ty.labelSmall, color = cs.onSurfaceVariant)
                 }

@@ -1,5 +1,8 @@
 package dev.bonki.bonkiactions.data
 
+import java.time.Duration
+import java.time.Instant
+
 /** What a workflow run is doing now, or how it ended. */
 enum class RunState {
     Success,
@@ -39,6 +42,19 @@ val RunState.label: String
             RunState.Cancelled -> "Cancelled"
             RunState.Skipped -> "Skipped"
             RunState.Unknown -> "Unknown"
+        }
+
+/** The label of a job or step, which is "done", "in progress" or "queued". */
+val RunState.itemLabel: String
+    get() =
+        when (this) {
+            RunState.Success -> "Done"
+            RunState.Failure -> "Failed"
+            RunState.Running -> "In progress"
+            RunState.Queued -> "Queued"
+            RunState.Cancelled -> "Cancelled"
+            RunState.Skipped -> "Skipped"
+            RunState.Unknown -> "Waiting"
         }
 
 data class GitHubUser(
@@ -82,8 +98,32 @@ data class WorkflowRun(
     val event: String,
     val createdAt: String,
     val updatedAt: String,
+    val startedAt: String? = null,
     val htmlUrl: String,
     val actor: String?,
+) {
+    val state: RunState get() = runStateOf(status, conclusion)
+    val isFinished: Boolean get() = status.equals("completed", ignoreCase = true)
+}
+
+data class JobStep(
+    val number: Int,
+    val name: String,
+    val status: String,
+    val conclusion: String?,
+) {
+    val state: RunState get() = runStateOf(status, conclusion)
+}
+
+data class WorkflowJob(
+    val id: Long,
+    val name: String,
+    val status: String,
+    val conclusion: String?,
+    val startedAt: String?,
+    val completedAt: String?,
+    val runnerName: String?,
+    val steps: List<JobStep>,
 ) {
     val state: RunState get() = runStateOf(status, conclusion)
 }
@@ -95,3 +135,20 @@ data class RepoActions(
     val totalRuns: Int = 0,
     val checked: Boolean = false,
 )
+
+/** "1m 20s" from two ISO-8601 timestamps; [endIso] null means now (a run still in progress). */
+fun durationText(startIso: String?, endIso: String?): String {
+    if (startIso.isNullOrBlank()) return ""
+    return try {
+        val start = Instant.parse(startIso)
+        val end = if (endIso.isNullOrBlank()) Instant.now() else Instant.parse(endIso)
+        val seconds = Duration.between(start, end).seconds.coerceAtLeast(0)
+        when {
+            seconds < 60 -> "${seconds}s"
+            seconds < 3_600 -> "${seconds / 60}m ${seconds % 60}s"
+            else -> "${seconds / 3_600}h ${(seconds % 3_600) / 60}m"
+        }
+    } catch (e: Exception) {
+        ""
+    }
+}

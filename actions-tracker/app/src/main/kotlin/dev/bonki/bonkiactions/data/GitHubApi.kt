@@ -12,28 +12,28 @@ class GitHubApiException(
     message: String,
     val rateLimited: Boolean = false,
     val notFound: Boolean = false,
-) : IOException(message)
+) : IOException(message) {
+    /** For a rate limit: the local time (HH:mm) when GitHub's limit resets, when known. */
+    var resetsAt: String? = null
+}
 
 /**
- * The GitHub REST API, read-only: public endpoints with an optional personal access token
- * for a higher rate limit (60 to 5,000 requests per hour). No third-party network library.
+ * GitHub's public REST API, read-only and without any login, account or token.
+ * GitHub allows 60 requests per hour per network address without a token, so the app
+ * checks the latest run of the most recently pushed repositories only.
  */
 object GitHubApi {
     private const val BASE = "https://api.github.com"
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
 
-    private fun get(
-        path: String,
-        token: String?,
-    ): String {
+    private fun get(path: String): String {
         val conn =
             (URL(BASE + path).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                 setRequestProperty("User-Agent", "BonkiActions")
-                if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer ${token.trim()}")
                 connectTimeout = 15_000
                 readTimeout = 20_000
             }
@@ -41,14 +41,19 @@ object GitHubApi {
             val code = conn.responseCode
             when {
                 code == 404 -> throw GitHubApiException("Not found on GitHub.", notFound = true)
-                code == 401 -> throw GitHubApiException("The GitHub token is not valid. Check it in Settings.")
                 code == 403 || code == 429 -> {
                     val remaining = conn.getHeaderField("X-RateLimit-Remaining")
                     if (remaining == "0" || code == 429) {
+                        val reset = conn.getHeaderField("X-RateLimit-Reset")?.toLongOrNull()
+                        val resetsAt =
+                            reset?.let {
+                                Instant.ofEpochSecond(it).atZone(java.time.ZoneId.systemDefault())
+                                    .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                            }
                         throw GitHubApiException(
-                            "GitHub rate limit reached. Add a personal access token in Settings to raise the limit.",
+                            "GitHub public request limit reached. Try again ${resetsAt?.let { "at $it" } ?: "in a few minutes"}.",
                             rateLimited = true,
-                        )
+                        ).apply { this.resetsAt = resetsAt }
                     }
                     throw GitHubApiException("GitHub refused the request. Try again in a moment.")
                 }
@@ -64,11 +69,8 @@ object GitHubApi {
         }
     }
 
-    fun getUser(
-        username: String,
-        token: String?,
-    ): GitHubUser {
-        val o = JSONObject(get("/users/${encode(username)}", token))
+    fun getUser(username: String): GitHubUser {
+        val o = JSONObject(get("/users/${encode(username)}"))
         return GitHubUser(
             login = o.optString("login"),
             name = o.optStringOrNull("name"),
@@ -78,15 +80,12 @@ object GitHubApi {
     }
 
     /** Every public repository of the account, most recently pushed first (up to 300). */
-    fun getRepos(
-        username: String,
-        token: String?,
-    ): List<Repo> {
+    fun getRepos(username: String): List<Repo> {
         val repos = mutableListOf<Repo>()
         for (page in 1..3) {
             val array =
                 org.json.JSONArray(
-                    get("/users/${encode(username)}/repos?per_page=100&page=$page&sort=pushed&type=owner", token),
+                    get("/users/${encode(username)}/repos?per_page=100&page=$page&sort=pushed&type=owner"),
                 )
             if (array.length() == 0) break
             for (i in 0 until array.length()) {
@@ -103,11 +102,10 @@ object GitHubApi {
     fun getLatestRun(
         owner: String,
         repo: String,
-        token: String?,
     ): Pair<WorkflowRun?, Int> {
         val body =
             try {
-                get("/repos/${encode(owner)}/${encode(repo)}/actions/runs?per_page=1", token)
+                get("/repos/${encode(owner)}/${encode(repo)}/actions/runs?per_page=1")
             } catch (e: GitHubApiException) {
                 if (e.notFound) return null to 0
                 throw e
@@ -122,11 +120,10 @@ object GitHubApi {
     fun getWorkflows(
         owner: String,
         repo: String,
-        token: String?,
     ): List<Workflow> {
         val body =
             try {
-                get("/repos/${encode(owner)}/${encode(repo)}/actions/workflows?per_page=50", token)
+                get("/repos/${encode(owner)}/${encode(repo)}/actions/workflows?per_page=50")
             } catch (e: GitHubApiException) {
                 if (e.notFound) return emptyList()
                 throw e
@@ -146,17 +143,40 @@ object GitHubApi {
     fun getRuns(
         owner: String,
         repo: String,
-        token: String?,
     ): List<WorkflowRun> {
         val body =
             try {
-                get("/repos/${encode(owner)}/${encode(repo)}/actions/runs?per_page=25", token)
+                get("/repos/${encode(owner)}/${encode(repo)}/actions/runs?per_page=25")
             } catch (e: GitHubApiException) {
                 if (e.notFound) return emptyList()
                 throw e
             }
         val array = JSONObject(body).optJSONArray("workflow_runs") ?: return emptyList()
         return (0 until array.length()).map { i -> parseRun(array.getJSONObject(i)) }
+    }
+
+    /** One run, fresh from GitHub: used to follow a running workflow live. */
+    fun getRun(
+        owner: String,
+        repo: String,
+        runId: Long,
+    ): WorkflowRun = parseRun(JSONObject(get("/repos/${encode(owner)}/${encode(repo)}/actions/runs/$runId")))
+
+    /** The jobs of a run and their steps, with each step's status. */
+    fun getJobs(
+        owner: String,
+        repo: String,
+        runId: Long,
+    ): List<WorkflowJob> {
+        val body =
+            try {
+                get("/repos/${encode(owner)}/${encode(repo)}/actions/runs/$runId/jobs?per_page=100")
+            } catch (e: GitHubApiException) {
+                if (e.notFound) return emptyList()
+                throw e
+            }
+        val array = JSONObject(body).optJSONArray("jobs") ?: return emptyList()
+        return (0 until array.length()).map { i -> parseJob(array.getJSONObject(i)) }
     }
 
     private fun parseRepo(o: JSONObject): Repo =
@@ -191,9 +211,38 @@ object GitHubApi {
             event = o.optString("event"),
             createdAt = o.optString("created_at"),
             updatedAt = o.optString("updated_at"),
+            startedAt = o.optStringOrNull("run_started_at"),
             htmlUrl = o.optString("html_url"),
             actor = o.optJSONObject("actor")?.optString("login"),
         )
+
+    private fun parseJob(o: JSONObject): WorkflowJob {
+        val stepsArray = o.optJSONArray("steps")
+        val steps =
+            if (stepsArray == null) {
+                emptyList()
+            } else {
+                (0 until stepsArray.length()).map { i ->
+                    val s = stepsArray.getJSONObject(i)
+                    JobStep(
+                        number = s.optInt("number"),
+                        name = s.optString("name", "Step"),
+                        status = s.optString("status"),
+                        conclusion = s.optStringOrNull("conclusion"),
+                    )
+                }
+            }
+        return WorkflowJob(
+            id = o.optLong("id"),
+            name = o.optString("name", "Job"),
+            status = o.optString("status"),
+            conclusion = o.optStringOrNull("conclusion"),
+            startedAt = o.optStringOrNull("started_at"),
+            completedAt = o.optStringOrNull("completed_at"),
+            runnerName = o.optStringOrNull("runner_name"),
+            steps = steps,
+        )
+    }
 }
 
 private fun JSONObject.optStringOrNull(name: String): String? =

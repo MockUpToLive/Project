@@ -1,11 +1,16 @@
 package dev.bonki.bonkiactions
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -18,11 +23,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.bonki.bonkiactions.theme.BonkiActionsTheme
 import dev.bonki.bonkiactions.ui.HomeScreen
 import dev.bonki.bonkiactions.ui.RepoDetailScreen
+import dev.bonki.bonkiactions.ui.RunDetailScreen
 import dev.bonki.bonkiactions.ui.SettingsSheet
 
 class MainActivity : ComponentActivity() {
@@ -49,41 +56,78 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 var showSettings by rememberSaveable { mutableStateOf(false) }
+                val permissionLauncher =
+                    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                        if (granted) viewModel.setNotificationsEnabled(true)
+                    }
 
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    val selected = state.selectedRepo
-                    if (selected == null) {
-                        HomeScreen(
-                            state = state,
-                            onUsernameChange = viewModel::onUsernameChange,
-                            onSubmit = viewModel::submitUsername,
-                            onRefresh = viewModel::refresh,
-                            onOpenRepo = viewModel::openRepo,
-                            onOpenSettings = { showSettings = true },
-                        )
-                    } else {
-                        RepoDetailScreen(
-                            repo = selected,
-                            state = state,
-                            onBack = viewModel::closeRepo,
-                            onRetry = viewModel::reloadDetail,
-                        )
-                        BackHandler(onBack = viewModel::closeRepo)
+                    val selectedRun = state.selectedRun
+                    val selectedRepo = state.selectedRepo
+                    val owner = state.user?.login ?: selectedRepo?.fullName?.substringBefore('/') ?: ""
+
+                    when {
+                        selectedRun != null && selectedRepo != null -> {
+                            RunDetailScreen(
+                                owner = owner,
+                                repoName = selectedRepo.name,
+                                run = selectedRun,
+                                state = state,
+                                onBack = viewModel::closeRun,
+                                onRetry = viewModel::reloadRun,
+                            )
+                            BackHandler(onBack = viewModel::closeRun)
+                        }
+                        selectedRepo != null -> {
+                            RepoDetailScreen(
+                                repo = selectedRepo,
+                                state = state,
+                                onBack = viewModel::closeRepo,
+                                onRetry = viewModel::reloadDetail,
+                                onOpenRun = viewModel::openRun,
+                            )
+                            BackHandler(onBack = viewModel::closeRepo)
+                        }
+                        else -> {
+                            HomeScreen(
+                                state = state,
+                                onUsernameChange = viewModel::onUsernameChange,
+                                onSubmit = viewModel::submitUsername,
+                                onRefresh = viewModel::refresh,
+                                onOpenRepo = viewModel::openRepo,
+                                onOpenSettings = { showSettings = true },
+                                onSwitchAccount = viewModel::switchAccount,
+                                onAddAccount = viewModel::openAddAccount,
+                                onNewAccountInputChange = viewModel::onNewAccountInputChange,
+                                onConfirmAddAccount = viewModel::confirmAddAccount,
+                                onDismissAddAccount = viewModel::dismissAddAccount,
+                                onFilterChange = viewModel::onFilterChange,
+                            )
+                        }
                     }
                 }
 
                 if (showSettings) {
                     SettingsSheet(
                         state = state,
-                        onTokenChange = viewModel::onTokenChange,
                         onThemeChange = viewModel::onThemeChange,
-                        onSave = {
-                            viewModel.saveToken(state.token)
-                            showSettings = false
+                        onNotificationsChange = { enabled ->
+                            val needsPermission =
+                                enabled &&
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+                                    PackageManager.PERMISSION_GRANTED
+                            if (needsPermission) {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                viewModel.setNotificationsEnabled(enabled)
+                            }
                         },
+                        onRemoveAccount = viewModel::removeAccount,
+                        onDone = { showSettings = false },
                         onDismiss = { showSettings = false },
                     )
                 }

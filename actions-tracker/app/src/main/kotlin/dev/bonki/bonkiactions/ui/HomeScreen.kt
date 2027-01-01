@@ -1,6 +1,7 @@
 package dev.bonki.bonkiactions.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,17 +20,20 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,14 +64,29 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onOpenRepo: (Repo) -> Unit,
     onOpenSettings: () -> Unit,
+    onSwitchAccount: (String) -> Unit,
+    onAddAccount: () -> Unit,
+    onNewAccountInputChange: (String) -> Unit,
+    onConfirmAddAccount: () -> Unit,
+    onDismissAddAccount: () -> Unit,
+    onFilterChange: (dev.bonki.bonkiactions.RepoFilter) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val ty = MaterialTheme.typography
     val subtitle =
         when (val user = state.user) {
-            null -> "GitHub Actions tracker"
-            else -> "@${user.login} · ${state.repos.size} public repositories"
+            null -> "GitHub Actions tracker · public data"
+            else -> "@${user.login} · ${state.repos.size} public repositories · ${state.accounts.size} accounts"
         }
+
+    if (state.showAddAccount) {
+        AddAccountDialog(
+            value = state.newAccountInput,
+            onValueChange = onNewAccountInputChange,
+            onConfirm = onConfirmAddAccount,
+            onDismiss = onDismissAddAccount,
+        )
+    }
 
     Scaffold(
         containerColor = cs.surfaceContainer,
@@ -124,7 +143,28 @@ fun HomeScreen(
                         }
                     val fetchingRuns =
                         state.loadedRuns < minOf(state.repos.size, MAX_RUNS_CHECKED) && !state.runsFetchStopped
+                    val filtered =
+                        state.repos.filter { item ->
+                            when (state.filter) {
+                                dev.bonki.bonkiactions.RepoFilter.All -> true
+                                dev.bonki.bonkiactions.RepoFilter.Passing -> item.latestRun?.state == RunState.Success
+                                dev.bonki.bonkiactions.RepoFilter.Failing -> item.latestRun?.state == RunState.Failure
+                                dev.bonki.bonkiactions.RepoFilter.Active -> {
+                                    item.latestRun?.state == RunState.Running ||
+                                        item.latestRun?.state == RunState.Queued
+                                }
+                                dev.bonki.bonkiactions.RepoFilter.NoRuns -> item.checked && item.latestRun == null
+                            }
+                        }
 
+                    item {
+                        AccountsRow(
+                            accounts = state.accounts,
+                            activeLogin = user.login,
+                            onSwitchAccount = onSwitchAccount,
+                            onAddAccount = onAddAccount,
+                        )
+                    }
                     item {
                         AccountHeader(
                             login = user.login,
@@ -138,35 +178,35 @@ fun HomeScreen(
                             fetchingRuns = fetchingRuns,
                         )
                     }
-                    item {
-                        UsernameRow(
-                            value = state.usernameInput,
-                            onValueChange = onUsernameChange,
-                            onSubmit = onSubmit,
-                            enabled = !state.loading,
-                        )
-                    }
                     if (state.runsFetchStopped) {
                         item {
                             NoticeCard(
                                 text =
-                                    "GitHub rate limit reached. Latest runs are shown for the first " +
-                                        "${state.loadedRuns} repositories. Add a personal access token in Settings " +
-                                        "to check all of them.",
-                                modifier = Modifier.padding(top = 8.dp),
+                                    (state.rateLimitMessage ?: "GitHub public request limit reached.") +
+                                        " Latest runs are shown for the first ${state.loadedRuns} repositories. " +
+                                        "Tap a repository to load its workflows and runs.",
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                             )
                         }
                     }
                     item {
+                        FilterRow(
+                            selected = state.filter,
+                            onSelect = onFilterChange,
+                        )
+                    }
+                    item {
                         SectionHeader(
-                            text = "Repositories · ${state.repos.size}",
-                            modifier = Modifier.padding(top = 10.dp),
+                            text = "Repositories · ${filtered.size}",
+                            modifier = Modifier.padding(top = 8.dp),
                         )
                     }
                     if (state.repos.isEmpty()) {
                         item { EmptyHint("This account has no public repositories yet.") }
+                    } else if (filtered.isEmpty()) {
+                        item { EmptyHint("No repositories match this filter.") }
                     }
-                    itemsIndexed(state.repos, key = { _, item -> item.repo.id }) { index, item ->
+                    itemsIndexed(filtered, key = { _, item -> item.repo.id }) { index, item ->
                         RepoRow(
                             item = item,
                             index = index + 1,
@@ -175,6 +215,131 @@ fun HomeScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddAccountDialog(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("Add GitHub account", style = MaterialTheme.typography.headlineSmallEmphasized) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Enter a GitHub username. The app reads only public data. No login or token is needed.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("GitHub username") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_person_filled), contentDescription = null) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { onConfirm() }),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm, enabled = value.isNotBlank()) { Text("Add account") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
+}
+
+@Composable
+private fun AccountsRow(
+    accounts: List<String>,
+    activeLogin: String,
+    onSwitchAccount: (String) -> Unit,
+    onAddAccount: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val ty = MaterialTheme.typography
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        accounts.forEach { login ->
+            val selected = login.equals(activeLogin, ignoreCase = true)
+            Surface(
+                onClick = { onSwitchAccount(login) },
+                shape = CircleShape,
+                color = if (selected) cs.secondaryContainer else cs.surfaceContainerHigh,
+                contentColor = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_person_filled), contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = login,
+                        style = if (selected) ty.labelLargeEmphasized else ty.labelLarge,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        Surface(
+            onClick = onAddAccount,
+            shape = CircleShape,
+            color = cs.primaryContainer,
+            contentColor = cs.onPrimaryContainer,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp))
+                Text("Add account", style = ty.labelLarge, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterRow(
+    selected: dev.bonki.bonkiactions.RepoFilter,
+    onSelect: (dev.bonki.bonkiactions.RepoFilter) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val ty = MaterialTheme.typography
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        dev.bonki.bonkiactions.RepoFilter.entries.forEach { filter ->
+            val active = filter == selected
+            Surface(
+                onClick = { onSelect(filter) },
+                shape = CircleShape,
+                color = if (active) cs.secondaryContainer else cs.surfaceContainerHigh,
+                contentColor = if (active) cs.onSecondaryContainer else cs.onSurfaceVariant,
+            ) {
+                Text(
+                    text = filter.label,
+                    style = if (active) ty.labelLargeEmphasized else ty.labelLarge,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -206,7 +371,7 @@ private fun Onboarding(
         }
         Text("Track your Actions", style = ty.headlineSmallEmphasized, color = cs.onSurface, textAlign = TextAlign.Center)
         Text(
-            text = "See every public repository of a GitHub account, its workflows and its latest runs.",
+            text = "See every public repository of a GitHub account, its workflows and its latest runs. No login or token needed.",
             style = ty.bodyMedium,
             color = cs.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -266,35 +431,6 @@ private fun Onboarding(
 }
 
 @Composable
-private fun UsernameRow(
-    value: String,
-    onValueChange: (String) -> Unit,
-    onSubmit: () -> Unit,
-    enabled: Boolean,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        label = { Text("GitHub username") },
-        leadingIcon = { Icon(painterResource(R.drawable.ic_person_filled), contentDescription = null) },
-        trailingIcon = {
-            RoundIconButton(
-                iconRes = R.drawable.ic_search,
-                contentDescription = "Track account",
-                onClick = onSubmit,
-                enabled = enabled && value.isNotBlank(),
-                modifier = Modifier.padding(end = 4.dp),
-            )
-        },
-        singleLine = true,
-        enabled = enabled,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-        keyboardActions = KeyboardActions(onGo = { onSubmit() }),
-    )
-}
-
-@Composable
 private fun AccountHeader(
     login: String,
     name: String?,
@@ -309,11 +445,11 @@ private fun AccountHeader(
     val cs = MaterialTheme.colorScheme
     val ty = MaterialTheme.typography
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            InitialAvatar(name = login, index = 0, size = 56.dp)
+            InitialAvatar(name = login, index = 0, size = 52.dp)
             Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(name ?: login, style = ty.titleLargeEmphasized, color = cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -383,7 +519,7 @@ private fun RepoRow(
         contentColor = cs.onSurface,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             InitialAvatar(name = repo.name, index = index, size = BonkiSizes.avatar)

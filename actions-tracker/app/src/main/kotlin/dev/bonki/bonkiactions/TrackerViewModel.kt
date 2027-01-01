@@ -8,12 +8,16 @@ import dev.bonki.bonkiactions.data.GitHubApiException
 import dev.bonki.bonkiactions.data.GitHubUser
 import dev.bonki.bonkiactions.data.Repo
 import dev.bonki.bonkiactions.data.RepoActions
+import dev.bonki.bonkiactions.data.RunState
 import dev.bonki.bonkiactions.data.SettingsStore
 import dev.bonki.bonkiactions.data.Workflow
+import dev.bonki.bonkiactions.data.WorkflowJob
+import dev.bonki.bonkiactions.data.WorkflowNotifications
 import dev.bonki.bonkiactions.data.WorkflowRun
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,24 +26,43 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+enum class RepoFilter(val label: String) {
+    All("All"),
+    Passing("Passing"),
+    Failing("Failing"),
+    Active("Active"),
+    NoRuns("No runs"),
+}
+
 data class TrackerUiState(
+    val accounts: List<String> = emptyList(),
     val usernameInput: String = "",
-    val token: String = "",
+    val newAccountInput: String = "",
+    val showAddAccount: Boolean = false,
     val themeMode: Int = 0,
+    val notificationsEnabled: Boolean = false,
     val loading: Boolean = false,
     val user: GitHubUser? = null,
     val repos: List<RepoActions> = emptyList(),
     val loadedRuns: Int = 0,
     val runsFetchStopped: Boolean = false,
+    val rateLimitMessage: String? = null,
     val error: String? = null,
+    val filter: RepoFilter = RepoFilter.All,
     val selectedRepo: Repo? = null,
     val detailLoading: Boolean = false,
     val workflows: List<Workflow> = emptyList(),
     val runs: List<WorkflowRun> = emptyList(),
     val detailError: String? = null,
+    val selectedRun: WorkflowRun? = null,
+    val runJobs: List<WorkflowJob> = emptyList(),
+    val runLoading: Boolean = false,
+    val runError: String? = null,
+    val runLive: Boolean = false,
 )
 
 private const val MAX_RUNS_CHECKED = 30
+private const val LIVE_REFRESH_MS = 8_000L
 
 class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     private val store = SettingsStore(app)
@@ -48,19 +71,98 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
 
     private var accountJob: Job? = null
     private var detailJob: Job? = null
+    private var runJob: Job? = null
 
     init {
-        val saved = store.username
-        _state.update { it.copy(usernameInput = saved, token = store.token, themeMode = store.themeMode) }
-        if (saved.isNotBlank()) loadAccount(saved)
+        val savedAccounts = store.accounts
+        val savedUser = store.lastUsername.ifBlank { savedAccounts.firstOrNull() ?: "" }
+        _state.update {
+            it.copy(
+                accounts = savedAccounts,
+                usernameInput = savedUser,
+                themeMode = store.themeMode,
+                notificationsEnabled = store.notificationsEnabled,
+            )
+        }
+        if (savedUser.isNotBlank()) {
+            if (savedAccounts.none { it.equals(savedUser, ignoreCase = true) }) store.addAccount(savedUser)
+            _state.update { it.copy(accounts = store.accounts) }
+            loadAccount(savedUser)
+        }
     }
 
     fun onUsernameChange(value: String) {
         _state.update { it.copy(usernameInput = value) }
     }
 
-    fun onTokenChange(value: String) {
-        _state.update { it.copy(token = value) }
+    fun onNewAccountInputChange(value: String) {
+        _state.update { it.copy(newAccountInput = value) }
+    }
+
+    fun openAddAccount() {
+        _state.update { it.copy(showAddAccount = true, newAccountInput = "") }
+    }
+
+    fun dismissAddAccount() {
+        _state.update { it.copy(showAddAccount = false) }
+    }
+
+    fun confirmAddAccount() {
+        val login = _state.value.newAccountInput.trim().removePrefix("@")
+        if (login.isEmpty()) return
+        addAccount(login)
+    }
+
+    /** Adds an account from the onboarding field and loads it. */
+    fun submitUsername() {
+        val login = _state.value.usernameInput.trim().removePrefix("@")
+        if (login.isEmpty()) return
+        addAccount(login)
+    }
+
+    fun addAccount(rawLogin: String) {
+        val login = rawLogin.trim().removePrefix("@")
+        if (login.isEmpty()) return
+        store.addAccount(login)
+        _state.update { it.copy(accounts = store.accounts, showAddAccount = false, usernameInput = login) }
+        scheduleNotifications()
+        loadAccount(login)
+    }
+
+    fun switchAccount(login: String) {
+        if (login.isBlank()) return
+        store.lastUsername = login
+        _state.update { it.copy(showAddAccount = false, selectedRun = null) }
+        loadAccount(login)
+    }
+
+    fun removeAccount(login: String) {
+        store.removeAccount(login)
+        val accounts = store.accounts
+        val active = _state.value.user?.login
+        _state.update { it.copy(accounts = accounts, selectedRun = null, selectedRepo = null) }
+        scheduleNotifications()
+        if (active.equals(login, ignoreCase = true) || accounts.none { it.equals(active, ignoreCase = true) }) {
+            accountJob?.cancel()
+            detailJob?.cancel()
+            runJob?.cancel()
+            val next = accounts.firstOrNull()
+            if (next != null) {
+                loadAccount(next)
+            } else {
+                _state.update {
+                    it.copy(
+                        user = null,
+                        repos = emptyList(),
+                        loading = false,
+                        error = null,
+                        usernameInput = "",
+                        runsFetchStopped = false,
+                        rateLimitMessage = null,
+                    )
+                }
+            }
+        }
     }
 
     fun onThemeChange(mode: Int) {
@@ -68,17 +170,18 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(themeMode = mode) }
     }
 
-    fun saveToken(token: String) {
-        val clean = token.trim()
-        store.token = clean
-        _state.update { it.copy(token = clean) }
+    fun setNotificationsEnabled(enabled: Boolean) {
+        store.notificationsEnabled = enabled
+        _state.update { it.copy(notificationsEnabled = enabled) }
+        scheduleNotifications()
     }
 
-    fun submitUsername() {
-        val username = _state.value.usernameInput.trim().removePrefix("@")
-        if (username.isEmpty()) return
-        store.username = username
-        loadAccount(username)
+    private fun scheduleNotifications() {
+        WorkflowNotifications.schedule(getApplication(), store.notificationsEnabled && store.accounts.isNotEmpty())
+    }
+
+    fun onFilterChange(filter: RepoFilter) {
+        _state.update { it.copy(filter = filter) }
     }
 
     fun refresh() {
@@ -89,7 +192,9 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     fun loadAccount(rawUsername: String) {
         accountJob?.cancel()
         detailJob?.cancel()
+        runJob?.cancel()
         val username = rawUsername.trim().removePrefix("@")
+        store.lastUsername = username
         accountJob =
             viewModelScope.launch {
                 _state.update {
@@ -100,13 +205,14 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                         repos = emptyList(),
                         loadedRuns = 0,
                         runsFetchStopped = false,
+                        rateLimitMessage = null,
                         selectedRepo = null,
+                        selectedRun = null,
                     )
                 }
                 try {
-                    val token = _state.value.token
-                    val user = withContext(Dispatchers.IO) { GitHubApi.getUser(username, token) }
-                    val repos = withContext(Dispatchers.IO) { GitHubApi.getRepos(user.login, token) }
+                    val user = withContext(Dispatchers.IO) { GitHubApi.getUser(username) }
+                    val repos = withContext(Dispatchers.IO) { GitHubApi.getRepos(user.login) }
                     _state.update {
                         it.copy(
                             user = user,
@@ -120,7 +226,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                         if (!isActive) return@launch
                         try {
                             val (run, total) =
-                                withContext(Dispatchers.IO) { GitHubApi.getLatestRun(user.login, repo.name, token) }
+                                withContext(Dispatchers.IO) { GitHubApi.getLatestRun(user.login, repo.name) }
                             _state.update { s ->
                                 s.copy(
                                     repos =
@@ -137,6 +243,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                         } catch (e: GitHubApiException) {
                             if (e.rateLimited) {
                                 stopped = true
+                                _state.update { s -> s.copy(rateLimitMessage = e.message) }
                                 break
                             }
                             _state.update { s ->
@@ -152,8 +259,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                     _state.update {
                         it.copy(
                             loading = false,
-                            error =
-                                if (e.notFound) "No GitHub user named @$username." else e.message,
+                            error = if (e.notFound) "No GitHub user named @$username." else e.message,
                         )
                     }
                 } catch (e: CancellationException) {
@@ -166,9 +272,11 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openRepo(repo: Repo) {
         detailJob?.cancel()
+        runJob?.cancel()
         _state.update {
             it.copy(
                 selectedRepo = repo,
+                selectedRun = null,
                 detailLoading = true,
                 workflows = emptyList(),
                 runs = emptyList(),
@@ -178,12 +286,10 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         detailJob =
             viewModelScope.launch {
                 try {
-                    val token = _state.value.token
                     val owner = _state.value.user?.login ?: repo.fullName.substringBefore('/')
                     val (workflows, runs) =
                         withContext(Dispatchers.IO) {
-                            GitHubApi.getWorkflows(owner, repo.name, token) to
-                                GitHubApi.getRuns(owner, repo.name, token)
+                            GitHubApi.getWorkflows(owner, repo.name) to GitHubApi.getRuns(owner, repo.name)
                         }
                     _state.update { it.copy(detailLoading = false, workflows = workflows, runs = runs) }
                 } catch (e: GitHubApiException) {
@@ -200,10 +306,95 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeRepo() {
         detailJob?.cancel()
-        _state.update { it.copy(selectedRepo = null) }
+        runJob?.cancel()
+        _state.update { it.copy(selectedRepo = null, selectedRun = null) }
     }
 
     fun reloadDetail() {
         _state.value.selectedRepo?.let(::openRepo)
+    }
+
+    /** Opens a run in the app and follows it live until it finishes. */
+    fun openRun(run: WorkflowRun) {
+        runJob?.cancel()
+        val repo = _state.value.selectedRepo ?: return
+        val owner = _state.value.user?.login ?: repo.fullName.substringBefore('/')
+        _state.update {
+            it.copy(
+                selectedRun = run,
+                runJobs = emptyList(),
+                runLoading = true,
+                runError = null,
+                runLive = !run.isFinished,
+            )
+        }
+        runJob =
+            viewModelScope.launch {
+                var first = true
+                while (isActive) {
+                    try {
+                        val (fresh, jobs) =
+                            withContext(Dispatchers.IO) {
+                                GitHubApi.getRun(owner, repo.name, run.id) to
+                                    GitHubApi.getJobs(owner, repo.name, run.id)
+                            }
+                        _state.update {
+                            it.copy(
+                                selectedRun = fresh,
+                                runJobs = jobs,
+                                runLoading = false,
+                                runError = null,
+                                runLive = !fresh.isFinished,
+                            )
+                        }
+                        // Also refresh the list's copy of this run so the detail screen stays in step.
+                        _state.update { s ->
+                            s.copy(
+                                runs = s.runs.map { if (it.id == fresh.id) fresh else it },
+                                repos =
+                                    s.repos.map { item ->
+                                        if (item.latestRun?.id == fresh.id) {
+                                            item.copy(latestRun = fresh, checked = true)
+                                        } else {
+                                            item
+                                        }
+                                    },
+                            )
+                        }
+                        first = false
+                        if (fresh.isFinished) break
+                        delay(LIVE_REFRESH_MS)
+                    } catch (e: GitHubApiException) {
+                        _state.update {
+                            it.copy(
+                                runLoading = false,
+                                runLive = false,
+                                runError = if (first) (e.message ?: "GitHub error.") else null,
+                            )
+                        }
+                        break
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _state.update {
+                            it.copy(
+                                runLoading = false,
+                                runLive = false,
+                                runError = if (first) "Could not load this run. Try again." else null,
+                            )
+                        }
+                        break
+                    }
+                }
+            }
+    }
+
+    fun reloadRun() {
+        _state.value.selectedRun?.let(::openRun)
+    }
+
+    fun closeRun() {
+        runJob?.cancel()
+        _state.update { it.copy(selectedRun = null, runJobs = emptyList(), runError = null, runLive = false) }
     }
 }

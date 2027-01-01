@@ -1,21 +1,35 @@
 package dev.bonki.bonkiactions.data
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 
-/** Last username, optional token and theme choice. Everything stays on this device. */
+/**
+ * Accounts, theme and notification settings. Everything stays on this device.
+ * No GitHub login, token or account is stored: the app reads only public data.
+ */
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("bonki_actions", Context.MODE_PRIVATE)
 
-    var username: String
+    /** The tracked GitHub usernames, in the order they were added. */
+    var accounts: List<String>
+        get() {
+            val raw = prefs.getString("accounts", "[]") ?: "[]"
+            return try {
+                val array = JSONArray(raw)
+                (0 until array.length()).mapNotNull { i -> array.optString(i).takeIf { it.isNotBlank() } }
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+        set(value) {
+            prefs.edit().putString("accounts", JSONArray(value).toString()).apply()
+        }
+
+    var lastUsername: String
         get() = prefs.getString("username", "") ?: ""
         set(value) {
             prefs.edit().putString("username", value).apply()
-        }
-
-    var token: String
-        get() = prefs.getString("token", "") ?: ""
-        set(value) {
-            prefs.edit().putString("token", value).apply()
         }
 
     /** 0 = System, 1 = Light, 2 = Dark. */
@@ -24,4 +38,40 @@ class SettingsStore(context: Context) {
         set(value) {
             prefs.edit().putInt("theme_mode", value).apply()
         }
+
+    var notificationsEnabled: Boolean
+        get() = prefs.getBoolean("notifications", false)
+        set(value) {
+            prefs.edit().putBoolean("notifications", value).apply()
+        }
+
+    /** Last seen run id per "owner/repo", so the worker alerts only on new finished runs. */
+    var seenRuns: Map<String, Long>
+        get() {
+            val raw = prefs.getString("seen_runs", "{}") ?: "{}"
+            return try {
+                val o = JSONObject(raw)
+                o.keys().asSequence().associateWith { key -> o.optLong(key) }
+            } catch (e: Exception) {
+                emptyMap()
+            }
+        }
+        set(value) {
+            val o = JSONObject()
+            value.forEach { (key, id) -> o.put(key, id) }
+            prefs.edit().putString("seen_runs", o.toString()).apply()
+        }
+
+    fun addAccount(login: String) {
+        val clean = login.trim().removePrefix("@")
+        if (clean.isEmpty()) return
+        val current = accounts
+        if (current.none { it.equals(clean, ignoreCase = true) }) accounts = current + clean
+        lastUsername = clean
+    }
+
+    fun removeAccount(login: String) {
+        accounts = accounts.filterNot { it.equals(login, ignoreCase = true) }
+        if (lastUsername.equals(login, ignoreCase = true)) lastUsername = accounts.firstOrNull() ?: ""
+    }
 }

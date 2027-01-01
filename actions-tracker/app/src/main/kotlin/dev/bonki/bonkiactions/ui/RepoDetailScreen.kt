@@ -49,6 +49,7 @@ fun RepoDetailScreen(
     state: TrackerUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onOpenRun: (WorkflowRun) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val ty = MaterialTheme.typography
@@ -100,7 +101,7 @@ fun RepoDetailScreen(
 
                 val latest = state.runs.firstOrNull()
                 if (latest != null) {
-                    item { LatestRunCard(run = latest, onOpen = { uri.openUri(latest.htmlUrl) }) }
+                    item { LatestRunCard(run = latest, onOpen = { onOpenRun(latest) }) }
                 }
 
                 if (state.detailLoading) {
@@ -147,7 +148,7 @@ fun RepoDetailScreen(
                         item { EmptyHint("No workflow runs yet.") }
                     }
                     items(state.runs, key = { it.id }) { run ->
-                        RunRow(run = run, onOpen = { uri.openUri(run.htmlUrl) })
+                        RunRow(run = run, onOpen = { onOpenRun(run) })
                     }
                 }
             }

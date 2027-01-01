@@ -3,6 +3,8 @@
 
     <!-- Only the GitHub REST API is requested; no analytics, no ads, no trackers. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Local alerts when a tracked workflow run finishes (Android 13+ asks at run time). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"

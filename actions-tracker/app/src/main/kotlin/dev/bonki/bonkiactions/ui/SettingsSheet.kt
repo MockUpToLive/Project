@@ -1,0 +1,92 @@
+package dev.bonki.bonkiactions.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import dev.bonki.bonkiactions.R
+import dev.bonki.bonkiactions.TrackerUiState
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsSheet(
+    state: TrackerUiState,
+    onTokenChange: (String) -> Unit,
+    onThemeChange: (Int) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val ty = MaterialTheme.typography
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = cs.surfaceContainerLow,
+        contentColor = cs.onSurface,
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Settings", style = ty.headlineMediumEmphasized, color = cs.onSurface)
+
+            Text("GitHub token (optional)", style = ty.titleSmallEmphasized, color = cs.primary)
+            OutlinedTextField(
+                value = state.token,
+                onValueChange = onTokenChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Personal access token") },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_key_filled), contentDescription = null) },
+                singleLine = true,
+            )
+            Text(
+                text =
+                    "The token stays on this device. It raises the GitHub API limit from 60 to 5,000 requests " +
+                        "per hour. A read-only public token is enough.",
+                style = ty.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
+
+            Text("Theme", style = ty.titleSmallEmphasized, color = cs.primary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("System", "Light", "Dark").forEachIndexed { index, label ->
+                    val selected = state.themeMode == index
+                    Surface(
+                        onClick = { onThemeChange(index) },
+                        shape = CircleShape,
+                        color = if (selected) cs.secondaryContainer else cs.surfaceContainerHigh,
+                        contentColor = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant,
+                    ) {
+                        Text(
+                            text = label,
+                            style = if (selected) ty.labelLargeEmphasized else ty.labelLarge,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+            }
+
+            Button(onClick = onSave, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text("Save", style = ty.labelLargeEmphasized)
+            }
+        }
+    }
+}

@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BonkiActions — UI Mockup</title>
+<style>
+  @font-face {
+    font-family: 'Google Sans Flex';
+    src: url('../actions-tracker/app/src/main/res/font/google_sans_flex.ttf') format('truetype');
+    font-weight: 100 1000;
+    font-stretch: 25% 151%;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Google Sans Flex', sans-serif;
+    background: #E4E6F0;
+    color: #191B25;
+    padding: 40px 44px 48px;
+  }
+  .page-head { display: flex; align-items: center; gap: 14px; margin-bottom: 30px; }
+  .mark { width: 46px; height: 46px; border-radius: 14px; background: #FFFFFF; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+  .mark svg { width: 28px; height: 28px; }
+  h1 { font-size: 26px; letter-spacing: -.2px; font-variation-settings: 'ROND' 100, 'opsz' 26; font-weight: 700; }
+  .sub { font-size: 14px; color: #51556A; margin-top: 2px; }
+  .row { display: flex; gap: 30px; align-items: flex-start; flex-wrap: wrap; }
+  .phone-wrap { display: flex; flex-direction: column; gap: 10px; }
+  .caption { font-size: 13px; font-weight: 600; color: #434654; padding-left: 6px; font-variation-settings: 'ROND' 100; }
+  .phone {
+    width: 392px; height: 850px; border-radius: 44px; overflow: hidden; position: relative;
+    box-shadow: 0 18px 40px rgba(20, 27, 53, .22), 0 0 0 9px #10131C, 0 0 0 10px #2A2E3B;
+  }
+  /* ---------------- Light theme tokens (BonkiGram #2563EB) ---------------- */
+  .light {
+    --primary: #0053DB; --on-primary: #FFFFFF; --primary-container: #DBE1FF; --on-primary-container: #003EA8;
+    --secondary: #5C5B7D; --secondary-container: #E2DFFF; --on-secondary-container: #444364;
+    --tertiary: #675687; --tertiary-container: #EBDDFF; --on-tertiary-container: #4E3E6E;
+    --background: #FAF8FF; --surface: #FAF8FF; --on-surface: #191B25; --on-surface-variant: #434654;
+    --surface-variant: #DFE1F2; --outline: #737685; --outline-variant: #C3C6D6;
+    --error: #BA1A1A; --error-container: #FFDAD6; --on-error-container: #93000A;
+    --surface-container: #ECEDFB; --surface-container-high: #E6E7F5; --surface-container-highest: #E1E2EF;
+    --surface-container-low: #F2F3FF; --surface-container-lowest: #FFFFFF;
+    --success-container: #C3F0CE; --success-content: #0B5C27;
+    --scrim: rgba(0,0,0,.32);
+  }
+  /* ---------------- Dark theme tokens ---------------- */
+  .dark {
+    --primary: #B4C5FF; --on-primary: #002A78; --primary-container: #003EA8; --on-primary-container: #DBE1FF;
+    --secondary: #C5C3EA; --secondary-container: #444364; --on-secondary-container: #E2DFFF;
+    --tertiary: #D1BDF6; --tertiary-container: #4E3E6E; --on-tertiary-container: #EBDDFF;
+    --background: #10131C; --surface: #10131C; --on-surface: #E1E2EF; --on-surface-variant: #C3C6D6;
+    --surface-variant: #434654; --outline: #8D909F; --outline-variant: #434654;
+    --error: #FFB4AB; --error-container: #93000A; --on-error-container: #FFDAD6;
+    --surface-container: #1D1F29; --surface-container-high: #272A34; --surface-container-highest: #32343F;
+    --surface-container-low: #191B25; --surface-container-lowest: #0B0E17;
+    --success-container: #155C2D; --success-content: #8FDC9F;
+    --scrim: rgba(0,0,0,.5);
+  }
+  .screen { position: absolute; inset: 0; background: var(--background); color: var(--on-surface); display: flex; flex-direction: column; }
+  .statusbar { height: 46px; padding: 0 26px 0 30px; display: flex; align-items: flex-end; justify-content: space-between; padding-bottom: 6px; font-size: 14px; font-weight: 600; flex: none; }
+  .statusbar .icons { display: flex; gap: 6px; align-items: center; }
+  .statusbar .icons span { display: block; width: 17px; height: 11px; border-radius: 2px; background: currentColor; opacity: .92; }
+  .statusbar .icons span.wifi { clip-path: polygon(50% 100%, 0 0, 100% 0); }
+  .statusbar .icons span.batt { width: 24px; border: 1.6px solid currentColor; background: none; position: relative; }
+  .statusbar .icons span.batt::after { content: ""; position: absolute; inset: 2px; right: 7px; background: currentColor; border-radius: 1px; }
+  /* Top app bar on surfaceContainer */
+  .topbar { flex: none; padding: 4px 12px 6px 22px; display: flex; align-items: center; gap: 8px; background: var(--surface-container); }
+  .topbar .titles { flex: 1; min-width: 0; }
+  .title-display { font-size: 35px; line-height: 42px; letter-spacing: -.2px; font-variation-settings: 'ROND' 100, 'opsz' 36; font-weight: 500; }
+  .title-large { font-size: 22px; line-height: 28px; font-variation-settings: 'ROND' 100, 'opsz' 22; font-weight: 600; }
+  .title-large.base { font-variation-settings: 'ROND' 0, 'opsz' 22; font-weight: 400; }
+  .title-md { font-size: 16px; line-height: 24px; font-variation-settings: 'ROND' 100, 'opsz' 16; font-weight: 700; letter-spacing: .1px; }
+  .title-sm-emph { font-size: 14px; line-height: 20px; font-variation-settings: 'ROND' 100, 'opsz' 14; font-weight: 700; letter-spacing: .1px; }
+  .body-lg { font-size: 16px; line-height: 24px; letter-spacing: .2px; }
+  .body-md { font-size: 14px; line-height: 20px; letter-spacing: .15px; }
+  .body-sm { font-size: 12px; line-height: 16px; letter-spacing: .25px; }
+  .label-md { font-size: 12px; line-height: 16px; letter-spacing: .3px; font-weight: 500; }
+  .label-sm { font-size: 11px; line-height: 16px; letter-spacing: .3px; font-weight: 500; font-feature-settings: 'tnum'; }
+  .label-lg-emph { font-size: 14px; line-height: 20px; font-variation-settings: 'ROND' 100, 'opsz' 14; font-weight: 700; letter-spacing: .1px; }
+  .muted { color: var(--on-surface-variant); }
+  .primary { color: var(--primary); }
+  .subtitle { font-size: 14px; line-height: 20px; color: var(--on-surface-variant); letter-spacing: .15px; }
+  .round-btn { width: 48px; height: 48px; border-radius: 50%; background: var(--surface-container-high); color: var(--on-surface-variant); display: grid; place-items: center; flex: none; }
+  .round-btn svg { width: 24px; height: 24px; fill: currentColor; }
+  /* ContentSheet: surface with extraLarge top corners */
+  .sheet {
+    flex: 1; background: var(--surface); border-radius: 28px 28px 0 0; margin-top: 0;
+    overflow: hidden; display: flex; flex-direction: column; position: relative;
+  }
+  .sheet-inner { padding: 14px 16px 22px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+  .avatar { border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 700; }
+  .avatar.a1 { background: var(--primary-container); color: var(--on-primary-container); }
+  .avatar.a2 { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+  .avatar.a3 { background: var(--secondary-container); color: var(--on-secondary-container); }
+  .avatar.a4 { background: var(--success-container); color: var(--success-content); }
+  .avatar.a5 { background: var(--error-container); color: var(--on-error-container); }
+  .avatar.a6 { background: var(--surface-container-highest); color: var(--on-surface-variant); }
+  .account { display: flex; align-items: center; gap: 12px; padding: 6px 8px 4px; }
+  .account .name { font-size: 22px; line-height: 28px; font-variation-settings: 'ROND' 0, 'opsz' 22; font-weight: 400; }
+  .stats { display: flex; gap: 8px; padding: 6px 4px 2px; }
+  .stat { flex: 1; background: var(--surface-container); border-radius: 16px; padding: 10px 12px; }
+  .stat .val { font-size: 24px; line-height: 32px; font-variation-settings: 'ROND' 100, 'opsz' 24; font-weight: 600; }
+  .stat .lbl { font-size: 12px; color: var(--on-surface-variant); letter-spacing: .3px; font-weight: 500; }
+  .progress-line { display: flex; align-items: center; gap: 8px; padding: 4px 8px 2px; color: var(--on-surface-variant); font-size: 12px; letter-spacing: .3px; font-weight: 500; }
+  .spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--outline-variant); border-top-color: var(--primary); }
+  .field {
+    margin: 8px 4px 4px; border: 1.4px solid var(--outline); border-radius: 6px; padding: 8px 8px 8px 12px;
+    display: flex; align-items: center; gap: 10px; background: var(--surface); position: relative;
+  }
+  .field svg { width: 22px; height: 22px; fill: var(--on-surface-variant); flex: none; }
+  .field .flabel { position: absolute; top: -8px; left: 12px; background: var(--surface); padding: 0 4px; font-size: 12px; color: var(--primary); letter-spacing: .3px; font-weight: 500; }
+  .field .fvalue { flex: 1; font-size: 16px; line-height: 24px; }
+  .section-head { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--primary); font-variation-settings: 'ROND' 100, 'opsz' 14; letter-spacing: .1px; padding: 12px 8px 4px; }
+  .repo { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 16px; }
+  .repo .info { flex: 1; min-width: 0; }
+  .repo .desc { color: var(--on-surface-variant); font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .repo .meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 10px; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .3px; white-space: nowrap; }
+  .pill.success { background: var(--success-container); color: var(--success-content); }
+  .pill.fail { background: var(--error-container); color: var(--on-error-container); }
+  .pill.run { background: var(--primary-container); color: var(--on-primary-container); }
+  .pill.queue { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+  .pill.neutral { background: var(--surface-container-highest); color: var(--on-surface-variant); }
+  .pill.neutral2 { background: var(--surface-container); color: var(--on-surface); }
+  .time { font-size: 11px; line-height: 16px; color: var(--on-surface-variant); letter-spacing: .3px; font-weight: 500; font-feature-settings: 'tnum'; }
+  /* Detail screen */
+  .detail-head { padding: 8px 8px 2px; display: flex; flex-direction: column; gap: 8px; }
+  .pills-row { display: flex; gap: 6px; flex-wrap: nowrap; overflow: hidden; }
+  .link-card { background: var(--surface-container); border-radius: 16px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; letter-spacing: .1px; }
+  .link-card svg { width: 20px; height: 20px; fill: var(--primary); }
+  .latest { margin: 4px 4px 2px; border-radius: 28px; padding: 16px; display: flex; align-items: center; gap: 12px; background: var(--success-container); color: var(--success-content); }
+  .latest svg.big { width: 30px; height: 30px; fill: currentColor; flex: none; }
+  .latest .arrow { width: 20px; height: 20px; fill: currentColor; flex: none; }
+  .latest .l1 { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .3px; font-variation-settings: 'ROND' 100; }
+  .latest .l2 { font-size: 16px; line-height: 24px; font-weight: 700; letter-spacing: .1px; font-variation-settings: 'ROND' 100, 'opsz' 16; }
+  .latest .l3 { font-size: 12px; line-height: 16px; letter-spacing: .25px; }
+  .card-row { display: flex; align-items: center; gap: 12px; background: var(--surface-container); border-radius: 16px; padding: 11px 12px; margin: 0 4px 4px; }
+  .card-row .circle { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .card-row .circle svg { width: 20px; height: 20px; fill: currentColor; }
+  .circle.primary { background: var(--primary-container); color: var(--on-primary-container); }
+  .circle.success { background: var(--success-container); color: var(--success-content); }
+  .circle.fail { background: var(--error-container); color: var(--on-error-container); }
+  .circle.run { background: var(--primary-container); color: var(--on-primary-container); }
+  .card-row .grow { flex: 1; min-width: 0; }
+  .card-row .mono { font-family: 'Google Sans Flex', sans-serif; font-size: 12px; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .2px; }
+  .card-row .line2 { font-size: 14px; line-height: 20px; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Settings sheet screen: dimmed home behind, bottom sheet on top */
+  .settings-screen { position: absolute; inset: 0; background: var(--background); }
+  .backdrop { position: absolute; inset: 0; background: var(--scrim); }
+  .bottom-sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface-container-low);
+    border-radius: 28px 28px 0 0; padding: 10px 20px 30px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .drag-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--outline-variant); margin: 0 auto 6px; }
+  .sheet-title { font-size: 28px; line-height: 36px; font-variation-settings: 'ROND' 100, 'opsz' 28; font-weight: 500; margin-bottom: 2px; }
+  .seg-row { display: flex; gap: 8px; }
+  .seg { border-radius: 999px; padding: 10px 18px; font-size: 14px; line-height: 20px; letter-spacing: .1px; background: var(--surface-container-high); color: var(--on-surface-variant); }
+  .seg.selected { background: var(--secondary-container); color: var(--on-secondary-container); font-variation-settings: 'ROND' 100, 'opsz' 14; font-weight: 700; }
+  .filled-btn { background: var(--primary); color: var(--on-primary); border-radius: 999px; padding: 15px 24px; text-align: center; font-size: 14px; line-height: 20px; font-variation-settings: 'ROND' 100, 'opsz' 14; font-weight: 700; letter-spacing: .1px; margin-top: 6px; }
+  .helper { font-size: 12px; line-height: 16px; color: var(--on-surface-variant); letter-spacing: .25px; }
+  .home-bg { opacity: 1; }
+</style>
+</head>
+<body>
+  <div class="page-head">
+    <div class="mark">
+      <svg viewBox="0 0 108 108"><defs><linearGradient id="g" x1="79.6" y1="28.4" x2="35" y2="73" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1D3FBF"/><stop offset="1" stop-color="#3C8CFF"/></linearGradient></defs><path d="M69.9174 32.3322L29.8709 48.441C27.2147 49.51 27.4379 53.3565 30.2158 54.0992L43.8847 57.7626C46.9889 58.6069 49.4004 61.0195 50.2347 64.1119L53.8985 77.7894C54.6413 80.557 58.4882 80.7903 59.5673 78.1243L75.6677 38.082C77.1232 34.4601 73.5396 30.8769 69.9174 32.3322Z" fill="url(#g)"/></svg>
+    </div>
+    <div>
+      <h1>BonkiActions — GitHub Actions tracker</h1>
+      <div class="sub">UI mockup · BonkiGram's Material 3 Expressive theme, Google Sans Flex, #2563EB palette, shapes and components</div>
+    </div>
+  </div>
+
+  <div class="row">
+    <!-- ============ SCREEN 1: HOME (LIGHT) ============ -->
+    <div class="phone-wrap">
+      <div class="caption">Home · light theme</div>
+      <div class="phone light">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="icons"><span class="wifi"></span><span></span><span class="batt"></span></div></div>
+          <div class="topbar">
+            <div class="titles">
+              <div class="title-display">Actions</div>
+              <div class="subtitle">@MockUpToLive · 6 public repositories</div>
+            </div>
+            <div class="round-btn" title="Refresh"><svg viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></div>
+            <div class="round-btn" title="Settings"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></div>
+          </div>
+          <div class="sheet">
+            <div class="sheet-inner">
+              <div class="account">
+                <div class="avatar a1" style="width:56px;height:56px;font-size:22px;">M</div>
+                <div class="info">
+                  <div class="name">MockUpToLive</div>
+                  <div class="subtitle">@MockUpToLive · 6 public repositories</div>
+                </div>
+              </div>
+              <div class="stats">
+                <div class="stat"><div class="val">4</div><div class="lbl">Passing</div></div>
+                <div class="stat"><div class="val">1</div><div class="lbl">Failing</div></div>
+                <div class="stat"><div class="val">1</div><div class="lbl">Active</div></div>
+              </div>
+              <div class="progress-line"><span class="spinner"></span> Checking latest runs… 4 of 6</div>
+              <div class="field">
+                <span class="flabel">GitHub username</span>
+                <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                <span class="fvalue">MockUpToLive</span>
+                <div class="round-btn" style="width:40px;height:40px;"><svg viewBox="0 0 24 24" style="width:20px;height:20px;"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></div>
+              </div>
+              <div class="section-head">Repositories · 6</div>
+
+              <div class="repo">
+                <div class="avatar a1" style="width:48px;height:48px;font-size:18px;">P</div>
+                <div class="info"><div class="title-md">Project</div><div class="desc">BonkiActions — GitHub Actions workflow tracker</div></div>
+                <div class="meta"><span class="pill success">✓ Passed</span><span class="time">32m ago</span></div>
+              </div>
+              <div class="repo">
+                <div class="avatar a2" style="width:48px;height:48px;font-size:18px;">B</div>
+                <div class="info"><div class="title-md">bonkigram</div><div class="desc">A fast, private Telegram client for Android</div></div>
+                <div class="meta"><span class="pill run">▶ Running</span><span class="time">1h ago</span></div>
+              </div>
+              <div class="repo">
+                <div class="avatar a3" style="width:48px;height:48px;font-size:18px;">P</div>
+                <div class="info"><div class="title-md">portfolio</div><div class="desc">Personal website and blog</div></div>
+                <div class="meta"><span class="pill success">✓ Passed</span><span class="time">3h ago</span></div>
+              </div>
+              <div class="repo">
+                <div class="avatar a5" style="width:48px;height:48px;font-size:18px;">A</div>
+                <div class="info"><div class="title-md">api-playground</div><div class="desc">REST examples and tests for the public API</div></div>
+                <div class="meta"><span class="pill fail">! Failed</span><span class="time">6h ago</span></div>
+              </div>
+              <div class="repo">
+                <div class="avatar a4" style="width:48px;height:48px;font-size:18px;">C</div>
+                <div class="info"><div class="title-md">ci-templates</div><div class="desc">Reusable GitHub Actions workflows</div></div>
+                <div class="meta"><span class="pill queue">◷ Queued</span><span class="time">8h ago</span></div>
+              </div>
+              <div class="repo">
+                <div class="avatar a6" style="width:48px;height:48px;font-size:18px;">S</div>
+                <div class="info"><div class="title-md">starter-kit</div><div class="desc">Kotlin and Compose starter project</div></div>
+                <div class="meta"><span class="pill success">✓ Passed</span><span class="time">1d ago</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ SCREEN 2: REPO DETAIL (DARK) ============ -->
+    <div class="phone-wrap">
+      <div class="caption">Repository detail · dark theme</div>
+      <div class="phone dark">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="icons"><span class="wifi"></span><span></span><span class="batt"></span></div></div>
+          <div class="topbar">
+            <div class="round-btn"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></div>
+            <div class="titles"><div class="title-large">bonkigram</div></div>
+            <div class="round-btn"><svg viewBox="0 0 24 24"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg></div>
+          </div>
+          <div class="sheet">
+            <div class="sheet-inner">
+              <div class="detail-head">
+                <div class="title-sm-emph primary">SwitchToWork / bonkigram</div>
+                <div class="body-md">A fast, private Telegram client for Android, in Material 3 Expressive.</div>
+                <div class="pills-row">
+                  <span class="pill neutral2">Kotlin</span>
+                  <span class="pill neutral2">★ 148</span>
+                  <span class="pill neutral2">24 forks</span>
+                  <span class="pill" style="background: var(--secondary-container); color: var(--on-secondary-container);">main</span>
+                </div>
+                <div class="time">Updated 2h ago</div>
+                <div class="link-card" style="margin-top:4px;">
+                  <svg viewBox="0 0 24 24"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
+                  Open repository on GitHub
+                </div>
+              </div>
+
+              <div class="latest">
+                <svg class="big" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                <div style="flex:1;min-width:0;">
+                  <div class="l1">Latest run · Passed</div>
+                  <div class="l2">CI</div>
+                  <div class="l3">#421 · main · 1h ago</div>
+                </div>
+                <svg class="arrow" viewBox="0 0 24 24"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
+              </div>
+
+              <div class="section-head" style="padding-top:14px;">Workflows · 2</div>
+              <div class="card-row">
+                <div class="circle primary"><svg viewBox="0 0 24 24"><path d="M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z"/></svg></div>
+                <div class="grow"><div class="title-md">CI</div><div class="mono">.github/workflows/ci.yml</div></div>
+                <span class="pill success">Active</span>
+              </div>
+              <div class="card-row">
+                <div class="circle primary"><svg viewBox="0 0 24 24"><path d="M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z"/></svg></div>
+                <div class="grow"><div class="title-md">Release</div><div class="mono">.github/workflows/release.yml</div></div>
+                <span class="pill success">Active</span>
+              </div>
+
+              <div class="section-head" style="padding-top:14px;">Recent runs · 3</div>
+              <div class="card-row">
+                <div class="circle success"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg></div>
+                <div class="grow"><div class="title-md">CI</div><div class="line2">Fix chat list scroll position</div><div class="time">main · push · 1h ago</div></div>
+                <span class="pill success">Passed</span>
+              </div>
+              <div class="card-row">
+                <div class="circle fail"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg></div>
+                <div class="grow"><div class="title-md">Release</div><div class="line2">v2.8.0 nightly build</div><div class="time">main · workflow_dispatch · 6h ago</div></div>
+                <span class="pill fail">Failed</span>
+              </div>
+              <div class="card-row">
+                <div class="circle run"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+                <div class="grow"><div class="title-md">CI</div><div class="line2">Update design tokens</div><div class="time">main · pull_request · 8h ago</div></div>
+                <span class="pill run">Running</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ SCREEN 3: SETTINGS SHEET (LIGHT) ============ -->
+    <div class="phone-wrap">
+      <div class="caption">Settings bottom sheet · light theme</div>
+      <div class="phone light">
+        <div class="screen">
+          <div class="home-bg" style="height:100%;display:flex;flex-direction:column;">
+            <div class="statusbar"><span>9:41</span><div class="icons"><span class="wifi"></span><span></span><span class="batt"></span></div></div>
+            <div class="topbar">
+              <div class="titles"><div class="title-display">Actions</div><div class="subtitle">@MockUpToLive · 6 public repositories</div></div>
+              <div class="round-btn"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></div>
+            </div>
+            <div class="sheet"><div class="sheet-inner">
+              <div class="account"><div class="avatar a1" style="width:56px;height:56px;font-size:22px;">M</div><div><div class="name">MockUpToLive</div><div class="subtitle">@MockUpToLive · 6 public repositories</div></div></div>
+              <div class="stats"><div class="stat"><div class="val">4</div><div class="lbl">Passing</div></div><div class="stat"><div class="val">1</div><div class="lbl">Failing</div></div><div class="stat"><div class="val">1</div><div class="lbl">Active</div></div></div>
+              <div class="section-head">Repositories · 6</div>
+              <div class="repo"><div class="avatar a1" style="width:48px;height:48px;font-size:18px;">P</div><div class="info"><div class="title-md">Project</div><div class="desc">BonkiActions — GitHub Actions workflow tracker</div></div><div class="meta"><span class="pill success">✓ Passed</span><span class="time">32m ago</span></div></div>
+              <div class="repo"><div class="avatar a2" style="width:48px;height:48px;font-size:18px;">B</div><div class="info"><div class="title-md">bonkigram</div><div class="desc">A fast, private Telegram client for Android</div></div><div class="meta"><span class="pill run">▶ Running</span><span class="time">1h ago</span></div></div>
+              <div class="repo"><div class="avatar a3" style="width:48px;height:48px;font-size:18px;">P</div><div class="info"><div class="title-md">portfolio</div><div class="desc">Personal website and blog</div></div><div class="meta"><span class="pill success">✓ Passed</span><span class="time">3h ago</span></div></div>
+            </div></div>
+          </div>
+          <div class="backdrop"></div>
+          <div class="bottom-sheet">
+            <div class="drag-handle"></div>
+            <div class="sheet-title">Settings</div>
+            <div class="title-sm-emph primary" style="margin-top:2px;">GitHub token (optional)</div>
+            <div class="field" style="margin:6px 0 0;">
+              <span class="flabel">Personal access token</span>
+              <svg viewBox="0 0 24 24"><path d="M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>
+              <span class="fvalue">ghp_••••••••••••••••••••</span>
+            </div>
+            <div class="helper">The token stays on this device. It raises the GitHub API limit from 60 to 5,000 requests per hour. A read-only public token is enough.</div>
+            <div class="title-sm-emph primary" style="margin-top:6px;">Theme</div>
+            <div class="seg-row">
+              <div class="seg selected">System</div>
+              <div class="seg">Light</div>
+              <div class="seg">Dark</div>
+            </div>
+            <div class="filled-btn">Save</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

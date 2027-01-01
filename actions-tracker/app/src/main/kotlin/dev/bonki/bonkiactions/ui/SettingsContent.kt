@@ -46,6 +46,7 @@ fun SettingsContent(
     onOpenSetup: () -> Unit,
     onPaletteChange: (String) -> Unit,
     onCustomHexChange: (String) -> Unit,
+    onOpenUpdate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -305,8 +306,40 @@ fun SettingsContent(
             }
         }
 
-        // About
-        Text("About", style = ty.titleSmallEmphasized, color = cs.primary)
+        // Updates and about
+        Text("App", style = ty.titleSmallEmphasized, color = cs.primary)
+        Surface(
+            onClick = onOpenUpdate,
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = cs.surfaceContainer,
+            contentColor = cs.onSurface,
+        ) {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconCircle(
+                    iconRes = R.drawable.ic_refresh,
+                    container = cs.tertiaryContainer,
+                    content = cs.onTertiaryContainer,
+                )
+                Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("App update", style = ty.titleMediumEmphasized)
+                    Text(
+                        "Check for a new version and install it in the app",
+                        style = ty.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_forward),
+                    contentDescription = null,
+                    tint = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 6.dp),
+                )
+            }
+        }
         Surface(
             onClick = onOpenAbout,
             modifier = Modifier.fillMaxWidth(),

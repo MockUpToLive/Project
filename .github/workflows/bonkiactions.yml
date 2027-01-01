@@ -1,4 +1,4 @@
-name: BonkiActions APK
+name: GitActions APK
 
 on:
   push:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build release APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -45,20 +45,20 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/*.apk dist/GitActions-1.8.0-debug.apk
+          cp app/build/outputs/apk/release/*.apk dist/GitActions-1.0.0.apk
           ls -l dist
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: GitActions-debug-apk
-          path: actions-tracker/dist/GitActions-1.8.0-debug.apk
+          name: GitActions-release-apk
+          path: actions-tracker/dist/GitActions-1.0.0.apk
           retention-days: 30
 
       - name: Publish GitHub release
@@ -66,8 +66,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         working-directory: .
         run: |
-          gh release delete gitactions-v1.8.0 --yes --cleanup-tag || true
-          gh release create gitactions-v1.8.0 actions-tracker/dist/GitActions-1.8.0-debug.apk \
-            --title "GitActions v1.8.0" \
-            --notes "Debug APK of GitActions, the GitHub Actions workflow tracker built with BonkiGram's Material 3 Expressive UI." \
+          # Remove old releases so only the v1.0.0 release stays public.
+          gh release list --limit 100 --json tagName -q '.[].tagName' | while read -r tag; do
+            [ -n "$tag" ] && gh release delete "$tag" --yes --cleanup-tag || true
+          done
+          gh release create gitactions-v1.0.0 actions-tracker/dist/GitActions-1.0.0.apk \
+            --title "GitActions v1.0.0" \
+            --notes "Release APK of GitActions, the GitHub Actions workflow tracker built with BonkiGram's Material 3 Expressive UI. Includes in-app updates." \
             --target "$GITHUB_SHA"

@@ -47,6 +47,7 @@ import dev.bonki.bonkiactions.ui.RepoDetailScreen
 import dev.bonki.bonkiactions.ui.RunDetailScreen
 import dev.bonki.bonkiactions.ui.RunsTabScreen
 import dev.bonki.bonkiactions.ui.SetupScreen
+import dev.bonki.bonkiactions.ui.UpdateScreen
 import dev.bonki.bonkiactions.ui.WorkflowsTabScreen
 
 private const val TAB_REPOS = 0
@@ -88,6 +89,7 @@ class MainActivity : ComponentActivity() {
                 var tab by rememberSaveable { mutableStateOf(TAB_REPOS) }
                 var showLogin by rememberSaveable { mutableStateOf(false) }
                 var showAbout by rememberSaveable { mutableStateOf(false) }
+                var showUpdate by rememberSaveable { mutableStateOf(false) }
                 val permissionLauncher =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                         if (granted) viewModel.setNotificationsEnabled(true)
@@ -124,6 +126,9 @@ class MainActivity : ComponentActivity() {
                                     viewModel.reopenSetup()
                                 },
                             )
+                        }
+                        showUpdate -> {
+                            UpdateScreen(onBack = { showUpdate = false })
                         }
                         showLogin -> {
                             CookieLoginScreen(
@@ -217,6 +222,7 @@ class MainActivity : ComponentActivity() {
                                                 onOpenSetup = viewModel::reopenSetup,
                                                 onPaletteChange = viewModel::onPaletteChange,
                                                 onCustomHexChange = viewModel::onCustomHexChange,
+                                                onOpenUpdate = { showUpdate = true },
                                             )
                                         }
                                         else -> {

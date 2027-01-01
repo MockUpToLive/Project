@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +75,29 @@ fun HomeScreen(
 ) {
     val cs = MaterialTheme.colorScheme
     val ty = MaterialTheme.typography
+    // Recompute these only when the data or the filter changes. This keeps scrolling smooth.
+    val checked = remember(state.repos) { state.repos.filter { it.checked } }
+    val passing = remember(checked) { checked.count { it.latestRun?.state == RunState.Success } }
+    val failing = remember(checked) { checked.count { it.latestRun?.state == RunState.Failure } }
+    val active = remember(checked) {
+        checked.count {
+            it.latestRun?.state == RunState.Running || it.latestRun?.state == RunState.Queued
+        }
+    }
+    val filtered = remember(state.repos, state.filter) {
+        state.repos.filter { item ->
+            when (state.filter) {
+                dev.bonki.bonkiactions.RepoFilter.All -> true
+                dev.bonki.bonkiactions.RepoFilter.Passing -> item.latestRun?.state == RunState.Success
+                dev.bonki.bonkiactions.RepoFilter.Failing -> item.latestRun?.state == RunState.Failure
+                dev.bonki.bonkiactions.RepoFilter.Active -> {
+                    item.latestRun?.state == RunState.Running ||
+                        item.latestRun?.state == RunState.Queued
+                }
+                dev.bonki.bonkiactions.RepoFilter.NoRuns -> item.checked && item.latestRun == null
+            }
+        }
+    }
     val subtitle =
         when (val user = state.user) {
             null -> "GitHub Actions tracker · public data"
@@ -136,28 +160,8 @@ fun HomeScreen(
                     }
                 } else {
                     val user = state.user
-                    val checked = state.repos.filter { it.checked }
-                    val passing = checked.count { it.latestRun?.state == RunState.Success }
-                    val failing = checked.count { it.latestRun?.state == RunState.Failure }
-                    val active =
-                        checked.count {
-                            it.latestRun?.state == RunState.Running || it.latestRun?.state == RunState.Queued
-                        }
                     val fetchingRuns =
                         state.loadedRuns < minOf(state.repos.size, MAX_RUNS_CHECKED)
-                    val filtered =
-                        state.repos.filter { item ->
-                            when (state.filter) {
-                                dev.bonki.bonkiactions.RepoFilter.All -> true
-                                dev.bonki.bonkiactions.RepoFilter.Passing -> item.latestRun?.state == RunState.Success
-                                dev.bonki.bonkiactions.RepoFilter.Failing -> item.latestRun?.state == RunState.Failure
-                                dev.bonki.bonkiactions.RepoFilter.Active -> {
-                                    item.latestRun?.state == RunState.Running ||
-                                        item.latestRun?.state == RunState.Queued
-                                }
-                                dev.bonki.bonkiactions.RepoFilter.NoRuns -> item.checked && item.latestRun == null
-                            }
-                        }
 
                     item {
                         AccountsRow(

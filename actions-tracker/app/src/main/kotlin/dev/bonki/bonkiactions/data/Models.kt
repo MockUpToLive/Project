@@ -1,5 +1,6 @@
 package dev.bonki.bonkiactions.data
 
+import androidx.compose.runtime.Immutable
 import java.time.Duration
 import java.time.Instant
 
@@ -57,6 +58,7 @@ val RunState.itemLabel: String
             RunState.Unknown -> "Waiting"
         }
 
+@Immutable
 data class GitHubUser(
     val login: String,
     val name: String?,
@@ -64,6 +66,7 @@ data class GitHubUser(
     val publicRepos: Int,
 )
 
+@Immutable
 data class Repo(
     val id: Long,
     val name: String,
@@ -80,6 +83,7 @@ data class Repo(
     val fork: Boolean,
 )
 
+@Immutable
 data class Workflow(
     val id: Long,
     val name: String,
@@ -87,6 +91,7 @@ data class Workflow(
     val state: String,
 )
 
+@Immutable
 data class WorkflowRun(
     val id: Long,
     val name: String,
@@ -106,6 +111,7 @@ data class WorkflowRun(
     val isFinished: Boolean get() = status.equals("completed", ignoreCase = true)
 }
 
+@Immutable
 data class JobStep(
     val number: Int,
     val name: String,
@@ -115,6 +121,7 @@ data class JobStep(
     val state: RunState get() = runStateOf(status, conclusion)
 }
 
+@Immutable
 data class WorkflowJob(
     val id: Long,
     val name: String,
@@ -129,6 +136,7 @@ data class WorkflowJob(
 }
 
 /** One repository row on the home screen: the repo and its latest workflow run, when known. */
+@Immutable
 data class RepoActions(
     val repo: Repo,
     val latestRun: WorkflowRun? = null,
@@ -137,6 +145,7 @@ data class RepoActions(
 )
 
 /** A repository's latest run, linked to its account, for the Runs and Workflows tabs. */
+@Immutable
 data class ActivityRun(
     val owner: String,
     val repo: Repo,

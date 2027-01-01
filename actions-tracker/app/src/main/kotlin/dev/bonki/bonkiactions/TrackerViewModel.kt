@@ -1,6 +1,7 @@
 package dev.bonki.bonkiactions
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.bonki.bonkiactions.data.ActivityRun
@@ -47,6 +48,7 @@ enum class RunFilter(val label: String) {
     Failed("Failed"),
 }
 
+@Immutable
 data class TrackerUiState(
     val accounts: List<String> = emptyList(),
     val usernameInput: String = "",
@@ -340,7 +342,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                                 failures++
                             }
                             // Update the list in groups of 3 to cut redraws during loading.
-                            if ((index + 1) % 3 == 0 || index == recent.lastIndex) {
+                            if ((index + 1) % 5 == 0 || index == recent.lastIndex) {
                                 val sorted = items.sortedByDescending { it.run.updatedAt.ifBlank { it.run.createdAt } }
                                 _state.update { it.copy(activity = sorted) }
                             }
@@ -412,7 +414,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                             results[repo.id] = null to 0
                         }
                         val last = index == checkList.lastIndex
-                        if ((index + 1) % 3 == 0 || last) {
+                        if ((index + 1) % 5 == 0 || last) {
                             val snapshot = results.toMap()
                             _state.update { s ->
                                 s.copy(

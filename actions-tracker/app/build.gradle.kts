@@ -11,13 +11,32 @@ android {
         applicationId = "dev.bonki.bonkiactions"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.8.0"
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            val keyStorePath = System.getenv("GITA_KEYSTORE").orEmpty()
+            if (keyStorePath.isNotBlank() && file(keyStorePath).exists()) {
+                storeFile = file(keyStorePath)
+                storePassword = System.getenv("GITA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("GITA_KEY_ALIAS")
+                keyPassword = System.getenv("GITA_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Use CI release keystore secrets when set. Else fall back to the debug key so local builds install.
+            signingConfig =
+                if (!System.getenv("GITA_KEYSTORE").isNullOrBlank()) {
+                    signingConfigs.getByName("release")
+                } else {
+                    signingConfigs.getByName("debug")
+                }
         }
     }
 

@@ -51,7 +51,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.graphics.BitmapFactory
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -93,14 +96,38 @@ private const val APP_ABOUT =
 data class TelegramChannelInfo(
     val title: String,
     val members: String?,
+    val photoUrl: String? = null,
 )
+
+data class TelegramPhoto(val url: String, val bitmap: ImageBitmap?)
 
 private object TelegramChannelCache {
     val cached = mutableMapOf<String, TelegramChannelInfo>()
+    val photos = mutableMapOf<String, ImageBitmap>()
 }
 
 private val TitleRegex = Regex("""<meta property="og:title" content="([^"]+)"""")
 private val MembersRegex = Regex("""tgme_page_extra">([^<]+)<""")
+private val PhotoRegex = Regex("""<meta property="og:image" content="([^"]+)"""")
+
+private suspend fun fetchTelegramPhoto(url: String): ImageBitmap? =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            val conn =
+                (URL(url).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 6_000
+                    readTimeout = 8_000
+                }
+            try {
+                if (conn.responseCode !in 200..299) return@runCatching null
+                val bytes = conn.inputStream.use { it.readBytes() }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()
+    }
 
 private suspend fun fetchTelegramChannel(handle: String): TelegramChannelInfo? =
     withContext(Dispatchers.IO) {
@@ -119,6 +146,13 @@ private suspend fun fetchTelegramChannel(handle: String): TelegramChannelInfo? =
                 TelegramChannelInfo(
                     title = title,
                     members = MembersRegex.find(html)?.groupValues?.get(1)?.trim(),
+                    photoUrl =
+                        PhotoRegex.find(html)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.replace("&amp;", "&")
+                            ?.trim()
+                            ?.takeIf { it.startsWith("https://") },
                 )
             } finally {
                 conn.disconnect()
@@ -141,6 +175,24 @@ fun TelegramChannelCard(
         if (fresh != null) TelegramChannelCache.cached[handle] = fresh
         value = fresh ?: TelegramChannelCache.cached[handle]
     }
+    val photoUrl = info?.photoUrl
+    val photo by produceState<ImageBitmap?>(initialValue = photoUrl?.let { TelegramChannelCache.photos[it] }, photoUrl) {
+        val url = photoUrl
+        if (url == null) {
+            value = null
+            return@produceState
+        }
+        val existing = TelegramChannelCache.photos[url]
+        if (existing != null) {
+            value = existing
+            return@produceState
+        }
+        val loaded = fetchTelegramPhoto(url)
+        if (loaded != null) {
+            TelegramChannelCache.photos[url] = loaded
+            value = loaded
+        }
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -152,7 +204,17 @@ fun TelegramChannelCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            InitialAvatar(name = handle, index = 0, size = 48.dp)
+            val bitmap = photo
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = "Photo of $handle",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(48.dp).clip(CircleShape),
+                )
+            } else {
+                InitialAvatar(name = handle, index = 0, size = 48.dp)
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = info?.title ?: handle,

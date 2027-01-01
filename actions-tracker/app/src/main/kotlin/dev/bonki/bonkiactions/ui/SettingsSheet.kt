@@ -71,8 +71,8 @@ fun SettingsSheet(
                     Column {
                         Text("Public GitHub data only", style = ty.titleSmallEmphasized, color = cs.primary)
                         Text(
-                            "No login, account or token is needed. GitHub allows 60 public requests per hour; " +
-                                "the app checks the latest runs of the most recently pushed repositories.",
+                            "No login or token is needed. The app reads public github.com pages directly, " +
+                                "so there is no API request limit.",
                             style = ty.bodySmall,
                             color = cs.onSurfaceVariant,
                         )

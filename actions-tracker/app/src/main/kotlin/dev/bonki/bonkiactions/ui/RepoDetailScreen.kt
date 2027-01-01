@@ -178,7 +178,9 @@ private fun RepoHeader(repo: Repo, onOpen: () -> Unit) {
             repo.language?.let { Pill(it, cs.surfaceContainer, cs.onSurface) }
             Pill("★ ${repo.stars}", cs.surfaceContainer, cs.onSurface, iconRes = R.drawable.ic_star_filled)
             Pill("${repo.forks} forks", cs.surfaceContainer, cs.onSurface)
-            Pill(repo.defaultBranch, cs.secondaryContainer, cs.onSecondaryContainer)
+            if (repo.defaultBranch.isNotBlank()) {
+                Pill(repo.defaultBranch, cs.secondaryContainer, cs.onSecondaryContainer)
+            }
             if (repo.archived) Pill("Archived", cs.errorContainer, cs.onErrorContainer)
             if (repo.fork) Pill("Fork", cs.tertiaryContainer, cs.onTertiaryContainer)
         }

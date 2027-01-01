@@ -111,12 +111,13 @@ class WorkflowCheckWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
+        GitHubApi.init(applicationContext)
         val store = SettingsStore(applicationContext)
         if (!store.notificationsEnabled) return Result.success()
         val accounts = store.accounts.take(3)
         val seen = store.seenRuns.toMutableMap()
         var changed = false
-        outer@ for (login in accounts) {
+        for (login in accounts) {
             try {
                 val repos = withContext(Dispatchers.IO) { GitHubApi.getRepos(login).take(6) }
                 for (repo in repos) {
@@ -130,10 +131,8 @@ class WorkflowCheckWorker(
                         WorkflowNotifications.notifyRunFinished(applicationContext, login, repo.name, run)
                     }
                 }
-            } catch (e: GitHubApiException) {
-                if (e.rateLimited) break@outer
             } catch (e: Exception) {
-                // Try the next account.
+                // Try the next account: one failure does not stop the others.
             }
         }
         if (changed) store.seenRuns = seen

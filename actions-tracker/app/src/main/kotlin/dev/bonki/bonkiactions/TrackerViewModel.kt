@@ -45,8 +45,6 @@ data class TrackerUiState(
     val user: GitHubUser? = null,
     val repos: List<RepoActions> = emptyList(),
     val loadedRuns: Int = 0,
-    val runsFetchStopped: Boolean = false,
-    val rateLimitMessage: String? = null,
     val error: String? = null,
     val filter: RepoFilter = RepoFilter.All,
     val selectedRepo: Repo? = null,
@@ -74,6 +72,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     private var runJob: Job? = null
 
     init {
+        GitHubApi.init(app)
         val savedAccounts = store.accounts
         val savedUser = store.lastUsername.ifBlank { savedAccounts.firstOrNull() ?: "" }
         _state.update {
@@ -157,8 +156,6 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                         loading = false,
                         error = null,
                         usernameInput = "",
-                        runsFetchStopped = false,
-                        rateLimitMessage = null,
                     )
                 }
             }
@@ -204,8 +201,6 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                         user = null,
                         repos = emptyList(),
                         loadedRuns = 0,
-                        runsFetchStopped = false,
-                        rateLimitMessage = null,
                         selectedRepo = null,
                         selectedRun = null,
                     )
@@ -215,13 +210,12 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                     val repos = withContext(Dispatchers.IO) { GitHubApi.getRepos(user.login) }
                     _state.update {
                         it.copy(
-                            user = user,
+                            user = user.copy(publicRepos = repos.size),
                             repos = repos.map { repo -> RepoActions(repo = repo) },
                             loading = false,
                         )
                     }
-                    // Latest run of the most recently pushed repositories, one request each.
-                    var stopped = false
+                    // Latest run of the most recently pushed repositories, read from their public Actions page.
                     for ((index, repo) in repos.take(MAX_RUNS_CHECKED).withIndex()) {
                         if (!isActive) return@launch
                         try {
@@ -240,12 +234,8 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                                     loadedRuns = index + 1,
                                 )
                             }
-                        } catch (e: GitHubApiException) {
-                            if (e.rateLimited) {
-                                stopped = true
-                                _state.update { s -> s.copy(rateLimitMessage = e.message) }
-                                break
-                            }
+                        } catch (e: Exception) {
+                            // Keep going: one repository that fails does not stop the others.
                             _state.update { s ->
                                 s.copy(
                                     repos = s.repos.map { if (it.repo.id == repo.id) it.copy(checked = true) else it },
@@ -254,7 +244,6 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         }
                     }
-                    if (stopped) _state.update { it.copy(runsFetchStopped = true) }
                 } catch (e: GitHubApiException) {
                     _state.update {
                         it.copy(
@@ -335,8 +324,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                     try {
                         val (fresh, jobs) =
                             withContext(Dispatchers.IO) {
-                                GitHubApi.getRun(owner, repo.name, run.id) to
-                                    GitHubApi.getJobs(owner, repo.name, run.id)
+                                GitHubApi.getRunDetail(owner, repo.name, run)
                             }
                         _state.update {
                             it.copy(

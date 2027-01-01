@@ -142,7 +142,7 @@ fun HomeScreen(
                             it.latestRun?.state == RunState.Running || it.latestRun?.state == RunState.Queued
                         }
                     val fetchingRuns =
-                        state.loadedRuns < minOf(state.repos.size, MAX_RUNS_CHECKED) && !state.runsFetchStopped
+                        state.loadedRuns < minOf(state.repos.size, MAX_RUNS_CHECKED)
                     val filtered =
                         state.repos.filter { item ->
                             when (state.filter) {
@@ -177,17 +177,6 @@ fun HomeScreen(
                             totalToCheck = minOf(state.repos.size, MAX_RUNS_CHECKED),
                             fetchingRuns = fetchingRuns,
                         )
-                    }
-                    if (state.runsFetchStopped) {
-                        item {
-                            NoticeCard(
-                                text =
-                                    (state.rateLimitMessage ?: "GitHub public request limit reached.") +
-                                        " Latest runs are shown for the first ${state.loadedRuns} repositories. " +
-                                        "Tap a repository to load its workflows and runs.",
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                            )
-                        }
                     }
                     item {
                         FilterRow(

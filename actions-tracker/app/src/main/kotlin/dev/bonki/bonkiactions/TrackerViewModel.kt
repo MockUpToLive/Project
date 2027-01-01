@@ -11,10 +11,15 @@ import dev.bonki.bonkiactions.data.Repo
 import dev.bonki.bonkiactions.data.RepoActions
 import dev.bonki.bonkiactions.data.RunState
 import dev.bonki.bonkiactions.data.SettingsStore
+import dev.bonki.bonkiactions.data.WidgetData
+import dev.bonki.bonkiactions.data.WidgetSnapshot
 import dev.bonki.bonkiactions.data.Workflow
 import dev.bonki.bonkiactions.data.WorkflowJob
 import dev.bonki.bonkiactions.data.WorkflowNotifications
 import dev.bonki.bonkiactions.data.WorkflowRun
+import dev.bonki.bonkiactions.data.label
+import dev.bonki.bonkiactions.data.relativeTime
+import dev.bonki.bonkiactions.theme.parseHexColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,6 +53,8 @@ data class TrackerUiState(
     val newAccountInput: String = "",
     val showAddAccount: Boolean = false,
     val themeMode: Int = 0,
+    val paletteId: String = "default",
+    val customHex: String = "#2563EB",
     val notificationsEnabled: Boolean = false,
     val sessionLogin: String = "",
     val signedIn: Boolean = false,
@@ -100,6 +107,8 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                 accounts = savedAccounts,
                 usernameInput = savedUser,
                 themeMode = store.themeMode,
+                paletteId = store.paletteId,
+                customHex = store.customHex,
                 notificationsEnabled = store.notificationsEnabled,
                 sessionLogin = store.sessionLogin,
                 signedIn = store.sessionCookie.isNotBlank(),
@@ -190,6 +199,19 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     fun onThemeChange(mode: Int) {
         store.themeMode = mode
         _state.update { it.copy(themeMode = mode) }
+    }
+
+    fun onPaletteChange(id: String) {
+        store.paletteId = id
+        _state.update { it.copy(paletteId = id) }
+    }
+
+    /** Saves a custom hex color only when it is a valid color. */
+    fun onCustomHexChange(hex: String) {
+        if (parseHexColor(hex) == null) return
+        val clean = hex.trim().let { if (it.startsWith("#")) it else "#$it" }
+        store.customHex = clean
+        _state.update { it.copy(customHex = clean) }
     }
 
     /** Saves the session cookies from the in-app GitHub sign-in and reloads the account. */
@@ -408,6 +430,36 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         }
                     }
+                    // Share the result with the home screen widgets.
+                    val current = _state.value
+                    val checkedRepos = current.repos.filter { it.checked }
+                    val topItem =
+                        checkedRepos
+                            .mapNotNull { item -> item.latestRun?.let { item to it } }
+                            .maxByOrNull { it.second.updatedAt.ifBlank { it.second.createdAt } }
+                    val app = getApplication<Application>()
+                    WidgetData.save(
+                        app,
+                        WidgetSnapshot(
+                            login = current.user?.login ?: user.login,
+                            repos = current.repos.size,
+                            passed = checkedRepos.count { it.latestRun?.state == RunState.Success },
+                            failed = checkedRepos.count { it.latestRun?.state == RunState.Failure },
+                            active =
+                                checkedRepos.count {
+                                    it.latestRun?.state == RunState.Running || it.latestRun?.state == RunState.Queued
+                                },
+                            latestRepo = topItem?.first?.repo?.name.orEmpty(),
+                            latestRun = topItem?.second?.name.orEmpty(),
+                            latestState = topItem?.second?.state?.label.orEmpty(),
+                            latestWhen =
+                                relativeTime(
+                                    topItem?.second?.updatedAt?.ifBlank { topItem.second.createdAt.orEmpty() },
+                                ),
+                            accountCount = current.accounts.size,
+                        ),
+                    )
+                    WidgetData.updateWidgets(app)
                 } catch (e: GitHubApiException) {
                     _state.update {
                         it.copy(

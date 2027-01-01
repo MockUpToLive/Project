@@ -142,6 +142,7 @@ class WorkflowCheckWorker(
             }
         }
         if (changed) store.seenRuns = seen
+        refreshWidgetSnapshot(applicationContext)
         // Queue the next check, 1 minute from now. This keeps the loop going after the app closes.
         WorkflowNotifications.schedule(applicationContext, store.notificationsEnabled && store.accounts.isNotEmpty())
         return Result.success()

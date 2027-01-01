@@ -37,6 +37,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.bonki.bonkiactions.theme.BonkiActionsTheme
+import dev.bonki.bonkiactions.theme.resolveColorScheme
 import dev.bonki.bonkiactions.ui.AboutAppScreen
 import dev.bonki.bonkiactions.ui.AppBottomBar
 import dev.bonki.bonkiactions.ui.CookieLoginScreen
@@ -66,7 +67,15 @@ class MainActivity : ComponentActivity() {
                     2, 3 -> true
                     else -> isSystemInDarkTheme()
                 }
-            BonkiActionsTheme(darkTheme = dark, pitchBlack = pitchBlack) {
+            val scheme =
+                resolveColorScheme(
+                    context = this@MainActivity,
+                    paletteId = state.paletteId,
+                    customHex = state.customHex,
+                    dark = dark,
+                    pitchBlack = pitchBlack,
+                )
+            BonkiActionsTheme(darkTheme = dark, pitchBlack = pitchBlack, colorScheme = scheme) {
                 val view = LocalView.current
                 if (!view.isInEditMode) {
                     SideEffect {
@@ -206,6 +215,8 @@ class MainActivity : ComponentActivity() {
                                                 onSignOut = viewModel::signOutCookie,
                                                 onOpenAbout = { showAbout = true },
                                                 onOpenSetup = viewModel::reopenSetup,
+                                                onPaletteChange = viewModel::onPaletteChange,
+                                                onCustomHexChange = viewModel::onCustomHexChange,
                                             )
                                         }
                                         else -> {

@@ -26,7 +26,7 @@ object GitHubApi {
     private const val WEB = "https://github.com"
     private const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/126.0 Mobile Safari/537.36 BonkiActions"
+            "Chrome/126.0 Mobile Safari/537.36 GitActions"
 
     private var cacheDir: File? = null
 

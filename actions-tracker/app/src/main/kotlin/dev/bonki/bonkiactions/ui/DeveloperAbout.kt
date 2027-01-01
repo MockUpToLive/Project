@@ -84,7 +84,7 @@ const val APP_REPO_URL = "https://github.com/MockUpToLive/Project"
 val DEVELOPER_STACK = listOf("Kotlin", "Compose", "Gradle", "XML")
 
 private const val APP_ABOUT =
-    "BonkiActions is a GitHub Actions workflow tracker for Android, built with BonkiGram's " +
+    "GitActions is a GitHub Actions workflow tracker for Android, built with BonkiGram's " +
         "Material 3 Expressive design. It reads public github.com pages, shows runs, jobs and " +
         "steps live, checks for finished runs every minute and keeps an optional GitHub login " +
         "on the device only."
@@ -342,15 +342,13 @@ fun AboutAppScreen(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconCircle(
-                            iconRes = R.drawable.ic_code,
-                            container = cs.primaryContainer,
-                            content = cs.onPrimaryContainer,
-                            size = 56.dp,
-                            iconSize = 28.dp,
+                        Image(
+                            painter = painterResource(R.drawable.ic_app_logo),
+                            contentDescription = null,
+                            modifier = Modifier.size(56.dp),
                         )
                         Column(modifier = Modifier.padding(start = 12.dp)) {
-                            Text("BonkiActions", style = ty.headlineSmallEmphasized, color = cs.onSurface)
+                            Text("GitActions", style = ty.headlineSmallEmphasized, color = cs.onSurface)
                             Text(
                                 text = if (version.isNotBlank()) "Version $version" else "GitHub Actions tracker",
                                 style = ty.bodyMedium,
@@ -535,19 +533,13 @@ private fun SetupWelcomePage() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(
-            modifier = Modifier.size(88.dp).clip(CircleShape).background(cs.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_code),
-                contentDescription = null,
-                tint = cs.onPrimaryContainer,
-                modifier = Modifier.size(40.dp),
-            )
-        }
+        Image(
+            painter = painterResource(R.drawable.ic_app_logo),
+            contentDescription = null,
+            modifier = Modifier.size(88.dp),
+        )
         Text(
-            text = "BonkiActions",
+            text = "GitActions",
             style = ty.displaySmallEmphasized,
             color = cs.onSurface,
             textAlign = TextAlign.Center,
@@ -615,7 +607,7 @@ private fun SetupDeveloperPage() {
             textAlign = TextAlign.Center,
         )
         Text(
-            text = "BonkiActions is built by one person, and he reads the support channel.",
+            text = "GitActions is built by one person, and he reads the support channel.",
             style = ty.bodyLarge,
             color = cs.onSurfaceVariant,
             textAlign = TextAlign.Center,

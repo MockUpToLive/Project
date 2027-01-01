@@ -313,6 +313,8 @@ fun MoreTabScreen(
     onSignOut: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenSetup: () -> Unit,
+    onPaletteChange: (String) -> Unit,
+    onCustomHexChange: (String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     Box(modifier = Modifier.fillMaxSize()) {
@@ -351,6 +353,8 @@ fun MoreTabScreen(
                     onSignOut = onSignOut,
                     onOpenAbout = onOpenAbout,
                     onOpenSetup = onOpenSetup,
+                    onPaletteChange = onPaletteChange,
+                    onCustomHexChange = onCustomHexChange,
                 )
             }
         }

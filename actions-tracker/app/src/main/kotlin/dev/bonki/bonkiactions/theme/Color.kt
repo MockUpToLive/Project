@@ -1,8 +1,14 @@
 package dev.bonki.bonkiactions.theme
 
+import android.content.Context
+import android.os.Build
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
@@ -111,16 +117,15 @@ val BonkiDarkColorScheme: ColorScheme = darkColorScheme(
     onTertiaryFixedVariant = Color(0xFF4E3E6E),
 )
 
-/** Pitch black scheme: the dark palette on pure black backgrounds, for AMOLED screens. */
-val BonkiBlackColorScheme: ColorScheme =
-    BonkiDarkColorScheme.copy(
+/** Turns any dark scheme into a pitch black scheme, for AMOLED screens. */
+fun pitchBlackOf(base: ColorScheme): ColorScheme =
+    base.copy(
         background = Color(0xFF000000),
         onBackground = Color(0xFFE6E6EA),
         surface = Color(0xFF000000),
         onSurface = Color(0xFFE6E6EA),
         surfaceVariant = Color(0xFF26262C),
         onSurfaceVariant = Color(0xFFBFC1CC),
-        surfaceTint = Color(0xFFB4C5FF),
         surfaceBright = Color(0xFF26262C),
         surfaceContainer = Color(0xFF0D0D10),
         surfaceContainerHigh = Color(0xFF17171B),
@@ -131,6 +136,125 @@ val BonkiBlackColorScheme: ColorScheme =
         outline = Color(0xFF8D909F),
         outlineVariant = Color(0xFF2E2E34),
     )
+
+/** Pitch black version of the default dark palette. */
+val BonkiBlackColorScheme: ColorScheme = pitchBlackOf(BonkiDarkColorScheme)
+
+/** A named color palette. Its seed color makes the whole scheme. */
+data class PaletteOption(val id: String, val label: String, val seed: Long)
+
+val AppPalettes =
+    listOf(
+        PaletteOption("default", "Bonki Blue", 0xFF2563EB),
+        PaletteOption("violet", "Violet", 0xFF7C4DFF),
+        PaletteOption("green", "Forest", 0xFF1B873F),
+        PaletteOption("teal", "Teal", 0xFF0C8599),
+        PaletteOption("orange", "Sunset", 0xFFE8590C),
+        PaletteOption("pink", "Rose", 0xFFD6336C),
+        PaletteOption("red", "Crimson", 0xFFC92A2A),
+        PaletteOption("amber", "Amber", 0xFFB7791F),
+        PaletteOption("indigo", "Indigo", 0xFF3F51B5),
+    )
+
+const val PALETTE_DYNAMIC = "dynamic"
+const val PALETTE_CUSTOM = "custom"
+
+/** Reads a color like "#FF5722", "FF5722" or "#F52". Null when it is not a hex color. */
+fun parseHexColor(text: String): Color? {
+    val hex = text.trim().removePrefix("#")
+    return when (hex.length) {
+        6 -> hex.toLongOrNull(16)?.let { Color(0xFF000000 or it) }
+        8 -> hex.toLongOrNull(16)?.let { Color(it) }
+        3 -> {
+            val expanded = hex.map { "$it$it" }.joinToString("")
+            expanded.toLongOrNull(16)?.let { Color(0xFF000000 or it) }
+        }
+        else -> null
+    }
+}
+
+private fun readableOn(background: Color): Color =
+    if (background.luminance() > 0.45f) Color(0xFF10131C) else Color(0xFFFFFFFF)
+
+/** Makes a full light or dark scheme from one seed color, like a tonal palette. */
+fun schemeForSeed(
+    seed: Color,
+    dark: Boolean,
+    pitchBlack: Boolean = false,
+): ColorScheme {
+    val base = if (dark) BonkiDarkColorScheme else BonkiLightColorScheme
+    val white = Color(0xFFFFFFFF)
+    val black = Color(0xFF000000)
+    val primary = if (dark) lerp(seed, white, 0.30f) else seed
+    val onPrimary = readableOn(primary)
+    val primaryContainer = if (dark) lerp(seed, black, 0.52f) else lerp(seed, white, 0.82f)
+    val onPrimaryContainer = if (dark) lerp(seed, white, 0.86f) else lerp(seed, black, 0.55f)
+    val secondary = lerp(seed, base.secondary, 0.60f)
+    val onSecondary = readableOn(secondary)
+    val secondaryContainer = if (dark) lerp(seed, base.surfaceContainerHigh, 0.55f) else lerp(seed, white, 0.86f)
+    val onSecondaryContainer = if (dark) lerp(seed, white, 0.85f) else lerp(seed, black, 0.58f)
+    val tertiary = lerp(seed, if (dark) white else black, 0.22f)
+    val onTertiary = readableOn(tertiary)
+    val tertiaryContainer = if (dark) lerp(seed, base.surfaceContainerHigh, 0.40f) else lerp(seed, white, 0.78f)
+    val onTertiaryContainer = if (dark) lerp(seed, white, 0.85f) else lerp(seed, black, 0.55f)
+    val made =
+        base.copy(
+            primary = primary,
+            onPrimary = onPrimary,
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = onPrimaryContainer,
+            inversePrimary = if (dark) seed else lerp(seed, white, 0.35f),
+            secondary = secondary,
+            onSecondary = onSecondary,
+            secondaryContainer = secondaryContainer,
+            onSecondaryContainer = onSecondaryContainer,
+            tertiary = tertiary,
+            onTertiary = onTertiary,
+            tertiaryContainer = tertiaryContainer,
+            onTertiaryContainer = onTertiaryContainer,
+            surfaceTint = primary,
+            primaryFixed = lerp(seed, white, 0.82f),
+            primaryFixedDim = lerp(seed, white, 0.65f),
+            onPrimaryFixed = lerp(seed, black, 0.70f),
+            onPrimaryFixedVariant = lerp(seed, black, 0.50f),
+            secondaryFixed = lerp(seed, white, 0.86f),
+            secondaryFixedDim = lerp(seed, white, 0.72f),
+            onSecondaryFixed = lerp(seed, black, 0.70f),
+            onSecondaryFixedVariant = lerp(seed, black, 0.50f),
+            tertiaryFixed = lerp(seed, white, 0.78f),
+            tertiaryFixedDim = lerp(seed, white, 0.62f),
+            onTertiaryFixed = lerp(seed, black, 0.70f),
+            onTertiaryFixedVariant = lerp(seed, black, 0.50f),
+        )
+    return if (pitchBlack) pitchBlackOf(made) else made
+}
+
+/** Picks the scheme for the saved palette id, custom hex color or the Android 12+ wallpaper colors. */
+fun resolveColorScheme(
+    context: Context,
+    paletteId: String,
+    customHex: String,
+    dark: Boolean,
+    pitchBlack: Boolean,
+): ColorScheme {
+    if (paletteId == PALETTE_DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val dynamic = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        return if (pitchBlack) pitchBlackOf(dynamic) else dynamic
+    }
+    if (paletteId == PALETTE_CUSTOM) {
+        val custom = parseHexColor(customHex)
+        if (custom != null) return schemeForSeed(custom, dark, pitchBlack)
+    }
+    val option = AppPalettes.firstOrNull { it.id == paletteId } ?: AppPalettes.first()
+    if (option.id == "default") {
+        return when {
+            pitchBlack -> BonkiBlackColorScheme
+            dark -> BonkiDarkColorScheme
+            else -> BonkiLightColorScheme
+        }
+    }
+    return schemeForSeed(Color(option.seed), dark, pitchBlack)
+}
 
 /** A container/content pair for a status badge, as BonkiGram's CategoryColors pair. */
 @Immutable

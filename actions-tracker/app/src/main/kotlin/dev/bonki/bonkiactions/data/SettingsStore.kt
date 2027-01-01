@@ -32,7 +32,21 @@ class SettingsStore(context: Context) {
             prefs.edit().putString("username", value).apply()
         }
 
-    /** 0 = System, 1 = Light, 2 = Dark. */
+    /** Color palette id: a named palette, "dynamic" for wallpaper colors or "custom" for a hex color. */
+    var paletteId: String
+        get() = prefs.getString("palette_id", "default") ?: "default"
+        set(value) {
+            prefs.edit().putString("palette_id", value).apply()
+        }
+
+    /** Custom hex color used when paletteId is "custom". */
+    var customHex: String
+        get() = prefs.getString("custom_hex", "#2563EB") ?: "#2563EB"
+        set(value) {
+            prefs.edit().putString("custom_hex", value).apply()
+        }
+
+    /** 0 = System, 1 = Light, 2 = Dark, 3 = Pitch black. */
     var themeMode: Int
         get() = prefs.getInt("theme_mode", 0)
         set(value) {

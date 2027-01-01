@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BonkiActions</string>
+    <string name="app_name">GitActions</string>
+    <string name="widget_status_desc">Tracked account status: passed, failed and active runs.</string>
+    <string name="widget_run_desc">Latest workflow run of a tracked account.</string>
 </resources>

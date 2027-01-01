@@ -6,22 +6,32 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.bonki.bonkiactions.R
 import dev.bonki.bonkiactions.TrackerUiState
+import dev.bonki.bonkiactions.theme.AppPalettes
+import dev.bonki.bonkiactions.theme.PALETTE_CUSTOM
+import dev.bonki.bonkiactions.theme.PALETTE_DYNAMIC
+import dev.bonki.bonkiactions.theme.parseHexColor
 
 /** Settings sections, shown in the More tab. */
 @Composable
@@ -34,6 +44,8 @@ fun SettingsContent(
     onSignOut: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenSetup: () -> Unit,
+    onPaletteChange: (String) -> Unit,
+    onCustomHexChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -199,6 +211,76 @@ fun SettingsContent(
             }
         }
 
+        // Color palette
+        Text("Color palette", style = ty.titleSmallEmphasized, color = cs.primary)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val options = listOf(PALETTE_DYNAMIC to "Dynamic") + AppPalettes.map { it.id to it.label } + (PALETTE_CUSTOM to "Custom")
+            options.forEach { (id, label) ->
+                val selected = state.paletteId == id
+                val preview = AppPalettes.firstOrNull { it.id == id }?.let { androidx.compose.ui.graphics.Color(it.seed) }
+                Surface(
+                    onClick = { onPaletteChange(id) },
+                    shape = CircleShape,
+                    color = if (selected) cs.secondaryContainer else cs.surfaceContainerHigh,
+                    contentColor = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (preview != null) {
+                            Surface(
+                                modifier = Modifier.size(14.dp),
+                                shape = CircleShape,
+                                color = preview,
+                            ) {}
+                        }
+                        Text(
+                            text = label,
+                            style = if (selected) ty.labelLargeEmphasized else ty.labelLarge,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+        if (state.paletteId == PALETTE_DYNAMIC) {
+            Text(
+                "Dynamic uses your wallpaper colors on Android 12 and newer. Older Android uses Bonki Blue.",
+                style = ty.bodySmall,
+                color = cs.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+        if (state.paletteId == PALETTE_CUSTOM) {
+            var hexText by rememberSaveable(state.customHex) { mutableStateOf(state.customHex) }
+            val valid = parseHexColor(hexText) != null
+            OutlinedTextField(
+                value = hexText,
+                onValueChange = {
+                    hexText = it
+                    if (parseHexColor(it) != null) onCustomHexChange(it)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Hex color") },
+                placeholder = { Text("#FF5722") },
+                leadingIcon = {
+                    Surface(
+                        modifier = Modifier.size(22.dp),
+                        shape = CircleShape,
+                        color = parseHexColor(hexText) ?: cs.outlineVariant,
+                    ) {}
+                },
+                isError = !valid,
+                supportingText = { Text(if (valid) "Used for buttons, chips and cards." else "Enter a hex color like #FF5722.") },
+                singleLine = true,
+            )
+        }
+
         // Theme
         Text("Theme", style = ty.titleSmallEmphasized, color = cs.primary)
         Row(
@@ -244,7 +326,7 @@ fun SettingsContent(
                 Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text("About app & developer", style = ty.titleMediumEmphasized)
                     Text(
-                        "BonkiActions · BonkerUnkil (Bonki) · MockUpToAlive · Telegram channel",
+                        "GitActions · BonkerUnkil (Bonki) · MockUpToAlive · Telegram channel",
                         style = ty.bodySmall,
                         color = cs.onSurfaceVariant,
                     )

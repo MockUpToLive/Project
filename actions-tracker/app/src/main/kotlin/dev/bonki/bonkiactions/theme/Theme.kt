@@ -2,6 +2,7 @@ package dev.bonki.bonkiactions.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
@@ -48,15 +49,17 @@ object BonkiSizes {
 fun BonkiActionsTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pitchBlack: Boolean = false,
+    colorScheme: ColorScheme? = null,
     content: @Composable () -> Unit,
 ) {
     MaterialExpressiveTheme(
         colorScheme =
-            when {
-                pitchBlack -> BonkiBlackColorScheme
-                darkTheme -> BonkiDarkColorScheme
-                else -> BonkiLightColorScheme
-            },
+            colorScheme
+                ?: when {
+                    pitchBlack -> BonkiBlackColorScheme
+                    darkTheme -> BonkiDarkColorScheme
+                    else -> BonkiLightColorScheme
+                },
         motionScheme = MotionScheme.expressive(),
         shapes = BonkiActionsShapes,
         typography = remember { bonkiActionsTypography() },

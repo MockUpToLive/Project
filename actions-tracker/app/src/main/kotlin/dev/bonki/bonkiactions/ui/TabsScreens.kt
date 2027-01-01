@@ -311,6 +311,8 @@ fun MoreTabScreen(
     onRemoveAccount: (String) -> Unit,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenSetup: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     Box(modifier = Modifier.fillMaxSize()) {
@@ -347,6 +349,8 @@ fun MoreTabScreen(
                     onRemoveAccount = onRemoveAccount,
                     onSignIn = onSignIn,
                     onSignOut = onSignOut,
+                    onOpenAbout = onOpenAbout,
+                    onOpenSetup = onOpenSetup,
                 )
             }
         }

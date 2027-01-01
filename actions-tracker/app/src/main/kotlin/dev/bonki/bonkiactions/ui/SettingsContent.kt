@@ -32,6 +32,8 @@ fun SettingsContent(
     onRemoveAccount: (String) -> Unit,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenSetup: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -224,18 +226,66 @@ fun SettingsContent(
         // About
         Text("About", style = ty.titleSmallEmphasized, color = cs.primary)
         Surface(
+            onClick = onOpenAbout,
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
             color = cs.surfaceContainer,
             contentColor = cs.onSurface,
         ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("BonkiActions", style = ty.titleMediumEmphasized)
-                Text(
-                    "A GitHub Actions workflow tracker. It reads public github.com pages, keeps a local " +
-                        "page cache, checks for new runs every minute and posts local notifications.",
-                    style = ty.bodySmall,
-                    color = cs.onSurfaceVariant,
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconCircle(
+                    iconRes = R.drawable.ic_code,
+                    container = cs.primaryContainer,
+                    content = cs.onPrimaryContainer,
+                )
+                Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("About app & developer", style = ty.titleMediumEmphasized)
+                    Text(
+                        "BonkiActions · BonkerUnkil (Bonki) · MockUpToAlive · Telegram channel",
+                        style = ty.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_forward),
+                    contentDescription = null,
+                    tint = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 6.dp),
+                )
+            }
+        }
+        Surface(
+            onClick = onOpenSetup,
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = cs.surfaceContainer,
+            contentColor = cs.onSurface,
+        ) {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconCircle(
+                    iconRes = R.drawable.ic_tune,
+                    container = cs.secondaryContainer,
+                    content = cs.onSecondaryContainer,
+                )
+                Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("Show setup again", style = ty.titleMediumEmphasized)
+                    Text(
+                        "Open the welcome and developer pages.",
+                        style = ty.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_forward),
+                    contentDescription = null,
+                    tint = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 6.dp),
                 )
             }
         }

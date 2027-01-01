@@ -45,6 +45,13 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean("notifications", value).apply()
         }
 
+    /** True after the first-run setup screen is finished. */
+    var setupDone: Boolean
+        get() = prefs.getBoolean("setup_done", false)
+        set(value) {
+            prefs.edit().putBoolean("setup_done", value).apply()
+        }
+
     /** Optional GitHub session cookies, captured from the in-app GitHub sign-in page. */
     var sessionCookie: String
         get() = prefs.getString("session_cookie", "") ?: ""

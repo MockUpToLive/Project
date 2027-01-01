@@ -37,6 +37,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.bonki.bonkiactions.theme.BonkiActionsTheme
+import dev.bonki.bonkiactions.ui.AboutAppScreen
 import dev.bonki.bonkiactions.ui.AppBottomBar
 import dev.bonki.bonkiactions.ui.CookieLoginScreen
 import dev.bonki.bonkiactions.ui.HomeScreen
@@ -44,6 +45,7 @@ import dev.bonki.bonkiactions.ui.MoreTabScreen
 import dev.bonki.bonkiactions.ui.RepoDetailScreen
 import dev.bonki.bonkiactions.ui.RunDetailScreen
 import dev.bonki.bonkiactions.ui.RunsTabScreen
+import dev.bonki.bonkiactions.ui.SetupScreen
 import dev.bonki.bonkiactions.ui.WorkflowsTabScreen
 
 private const val TAB_REPOS = 0
@@ -76,6 +78,7 @@ class MainActivity : ComponentActivity() {
                 }
                 var tab by rememberSaveable { mutableStateOf(TAB_REPOS) }
                 var showLogin by rememberSaveable { mutableStateOf(false) }
+                var showAbout by rememberSaveable { mutableStateOf(false) }
                 val permissionLauncher =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                         if (granted) viewModel.setNotificationsEnabled(true)
@@ -98,6 +101,21 @@ class MainActivity : ComponentActivity() {
                             ?: ""
 
                     when {
+                        !state.setupDone -> {
+                            SetupScreen(
+                                initialUsername = state.usernameInput,
+                                onFinish = viewModel::completeSetup,
+                            )
+                        }
+                        showAbout -> {
+                            AboutAppScreen(
+                                onBack = { showAbout = false },
+                                onOpenSetup = {
+                                    showAbout = false
+                                    viewModel.reopenSetup()
+                                },
+                            )
+                        }
                         showLogin -> {
                             CookieLoginScreen(
                                 onDone = { cookie ->
@@ -186,6 +204,8 @@ class MainActivity : ComponentActivity() {
                                                 onRemoveAccount = viewModel::removeAccount,
                                                 onSignIn = { showLogin = true },
                                                 onSignOut = viewModel::signOutCookie,
+                                                onOpenAbout = { showAbout = true },
+                                                onOpenSetup = viewModel::reopenSetup,
                                             )
                                         }
                                         else -> {

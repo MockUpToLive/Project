@@ -52,6 +52,7 @@ data class TrackerUiState(
     val sessionLogin: String = "",
     val signedIn: Boolean = false,
     val signingIn: Boolean = false,
+    val setupDone: Boolean = false,
     val loading: Boolean = false,
     val user: GitHubUser? = null,
     val repos: List<RepoActions> = emptyList(),
@@ -102,6 +103,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                 notificationsEnabled = store.notificationsEnabled,
                 sessionLogin = store.sessionLogin,
                 signedIn = store.sessionCookie.isNotBlank(),
+                setupDone = store.setupDone,
             )
         }
         if (savedUser.isNotBlank()) {
@@ -224,6 +226,20 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(signedIn = false, signingIn = false, sessionLogin = "") }
         val current = _state.value.user?.login ?: _state.value.usernameInput.trim()
         if (current.isNotEmpty()) loadAccount(current)
+    }
+
+    /** Finishes the first-run setup, saves an optional account typed there and opens it. */
+    fun completeSetup(login: String) {
+        store.setupDone = true
+        _state.update { it.copy(setupDone = true) }
+        val name = login.trim().removePrefix("@")
+        if (name.isNotEmpty()) addAccount(name)
+    }
+
+    /** Opens the setup screen again from the More tab. */
+    fun reopenSetup() {
+        store.setupDone = false
+        _state.update { it.copy(setupDone = false) }
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {

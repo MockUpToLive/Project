@@ -51,14 +51,14 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/*.apk dist/BonkiActions-1.5.0-debug.apk
+          cp app/build/outputs/apk/debug/*.apk dist/BonkiActions-1.5.1-debug.apk
           ls -l dist
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: BonkiActions-debug-apk
-          path: actions-tracker/dist/BonkiActions-1.5.0-debug.apk
+          path: actions-tracker/dist/BonkiActions-1.5.1-debug.apk
           retention-days: 30
 
       - name: Publish GitHub release
@@ -66,8 +66,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         working-directory: .
         run: |
-          gh release delete bonkiactions-v1.5.0 --yes --cleanup-tag || true
-          gh release create bonkiactions-v1.5.0 actions-tracker/dist/BonkiActions-1.5.0-debug.apk \
-            --title "BonkiActions v1.5.0" \
+          gh release delete bonkiactions-v1.5.1 --yes --cleanup-tag || true
+          gh release create bonkiactions-v1.5.1 actions-tracker/dist/BonkiActions-1.5.1-debug.apk \
+            --title "BonkiActions v1.5.1" \
             --notes "Debug APK of BonkiActions, the GitHub Actions workflow tracker built with BonkiGram's Material 3 Expressive UI." \
             --target "$GITHUB_SHA"

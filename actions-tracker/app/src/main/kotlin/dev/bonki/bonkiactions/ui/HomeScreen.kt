@@ -89,9 +89,9 @@ fun HomeScreen(
         )
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = cs.surfaceContainer,
-        bottomBar = bottomBar,
         topBar = {
             Row(
                 modifier =
@@ -122,7 +122,7 @@ fun HomeScreen(
                         start = contentPadding.calculateStartPadding(direction) + 8.dp,
                         end = contentPadding.calculateEndPadding(direction) + 8.dp,
                         top = contentPadding.calculateTopPadding() + 4.dp,
-                        bottom = contentPadding.calculateBottomPadding() + 24.dp,
+                        bottom = contentPadding.calculateBottomPadding() + 110.dp,
                     ),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -208,6 +208,8 @@ fun HomeScreen(
                 }
             }
         }
+    }
+        Box(modifier = Modifier.align(Alignment.BottomCenter)) { bottomBar() }
     }
 }
 

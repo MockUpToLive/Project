@@ -3,6 +3,7 @@ package dev.bonki.bonkiactions.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,9 +12,11 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,14 +26,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,12 +48,15 @@ import dev.bonki.bonkiactions.data.label
 import dev.bonki.bonkiactions.data.relativeTime
 import dev.bonki.bonkiactions.theme.BonkiSizes
 
-/** Bottom bar with the four app tabs: Repos, Runs, Workflows, More. */
+/** Floating pill navigation with the four app tabs: Repos, Runs, Workflows, More. */
 @Composable
 fun AppBottomBar(
     selected: Int,
     onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val cs = MaterialTheme.colorScheme
+    val ty = MaterialTheme.typography
     val tabs =
         listOf(
             "Repos" to R.drawable.ic_code,
@@ -59,20 +64,51 @@ fun AppBottomBar(
             "Workflows" to R.drawable.ic_work_filled,
             "More" to R.drawable.ic_settings_filled,
         )
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-        tabs.forEachIndexed { index, (label, icon) ->
-            NavigationBarItem(
-                selected = selected == index,
-                onClick = { onSelect(index) },
-                icon = {
-                    Icon(
-                        painter = painterResource(icon),
-                        contentDescription = label,
-                        modifier = Modifier.size(BonkiSizes.icon),
-                    )
-                },
-                label = { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
-            )
+    Box(
+        modifier = modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = cs.surfaceContainerHigh,
+            contentColor = cs.onSurface,
+            shadowElevation = 8.dp,
+            tonalElevation = 2.dp,
+            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                tabs.forEachIndexed { index, (label, icon) ->
+                    val active = selected == index
+                    Surface(
+                        onClick = { onSelect(index) },
+                        shape = CircleShape,
+                        color = if (active) cs.secondaryContainer else Color.Transparent,
+                        contentColor = if (active) cs.onSecondaryContainer else cs.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(icon),
+                                contentDescription = label,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Text(
+                                text = label,
+                                style = if (active) ty.labelSmallEmphasized else ty.labelSmall,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -121,6 +157,7 @@ fun RunsTabScreen(
     val failed = state.activity.count { it.run.state == RunState.Failure }
     val passed = state.activity.count { it.run.state == RunState.Success }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = cs.surfaceContainer,
         topBar = {
@@ -136,7 +173,6 @@ fun RunsTabScreen(
                 onRefresh = onRefresh,
             )
         },
-        bottomBar = bottomBar,
     ) { innerPadding ->
         ContentSheet(innerPadding = innerPadding) { contentPadding ->
             val direction = LocalLayoutDirection.current
@@ -147,7 +183,7 @@ fun RunsTabScreen(
                         start = contentPadding.calculateStartPadding(direction) + 8.dp,
                         end = contentPadding.calculateEndPadding(direction) + 8.dp,
                         top = contentPadding.calculateTopPadding() + 4.dp,
-                        bottom = contentPadding.calculateBottomPadding() + 24.dp,
+                        bottom = contentPadding.calculateBottomPadding() + 110.dp,
                     ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -188,6 +224,8 @@ fun RunsTabScreen(
             }
         }
     }
+        Box(modifier = Modifier.align(Alignment.BottomCenter)) { bottomBar() }
+    }
 }
 
 /** Workflows tab: workflows seen in the tracked repositories, grouped by workflow name. */
@@ -206,6 +244,7 @@ fun WorkflowsTabScreen(
             .entries
             .sortedByDescending { entry -> entry.value.maxOfOrNull { it.run.updatedAt.ifBlank { it.run.createdAt } } ?: "" }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = cs.surfaceContainer,
         topBar = {
@@ -221,7 +260,6 @@ fun WorkflowsTabScreen(
                 onRefresh = onRefresh,
             )
         },
-        bottomBar = bottomBar,
     ) { innerPadding ->
         ContentSheet(innerPadding = innerPadding) { contentPadding ->
             val direction = LocalLayoutDirection.current
@@ -232,7 +270,7 @@ fun WorkflowsTabScreen(
                         start = contentPadding.calculateStartPadding(direction) + 8.dp,
                         end = contentPadding.calculateEndPadding(direction) + 8.dp,
                         top = contentPadding.calculateTopPadding() + 4.dp,
-                        bottom = contentPadding.calculateBottomPadding() + 24.dp,
+                        bottom = contentPadding.calculateBottomPadding() + 110.dp,
                     ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -259,6 +297,8 @@ fun WorkflowsTabScreen(
             }
         }
     }
+        Box(modifier = Modifier.align(Alignment.BottomCenter)) { bottomBar() }
+    }
 }
 
 /** More tab: settings, login, notifications, accounts, theme and about. */
@@ -273,6 +313,7 @@ fun MoreTabScreen(
     onSignOut: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = cs.surfaceContainer,
         topBar = {
@@ -285,7 +326,6 @@ fun MoreTabScreen(
                 },
             )
         },
-        bottomBar = bottomBar,
     ) { innerPadding ->
         ContentSheet(innerPadding = innerPadding) { contentPadding ->
             Column(
@@ -297,7 +337,7 @@ fun MoreTabScreen(
                             start = contentPadding.calculateStartPadding(LocalLayoutDirection.current) + 4.dp,
                             end = contentPadding.calculateEndPadding(LocalLayoutDirection.current) + 4.dp,
                             top = contentPadding.calculateTopPadding() + 8.dp,
-                            bottom = contentPadding.calculateBottomPadding() + 24.dp,
+                            bottom = contentPadding.calculateBottomPadding() + 110.dp,
                         ),
             ) {
                 SettingsContent(
@@ -310,6 +350,8 @@ fun MoreTabScreen(
                 )
             }
         }
+    }
+        Box(modifier = Modifier.align(Alignment.BottomCenter)) { bottomBar() }
     }
 }
 

@@ -30,12 +30,31 @@ object GitHubApi {
 
     private var cacheDir: File? = null
 
+    @Volatile
+    private var sessionCookie: String = ""
+
     /** Call once from the Application, the ViewModel or the worker before any request. */
     fun init(context: Context) {
         if (cacheDir == null) {
             cacheDir = File(context.cacheDir, "github_pages").apply { mkdirs() }
         }
     }
+
+    /**
+     * Optional GitHub session cookies from the in-app sign-in. When set, every github.com
+     * request carries them, like a signed-in browser. Pages are then read as that user (private
+     * repositories too), so GitHub does not treat the app as an anonymous visitor.
+     * A cookie change drops the page cache because the pages may differ.
+     */
+    @Synchronized
+    fun setSessionCookie(cookie: String?) {
+        val clean = cookie?.trim().orEmpty()
+        if (clean == sessionCookie) return
+        sessionCookie = clean
+        cacheDir?.listFiles()?.forEach { file -> file.delete() }
+    }
+
+    fun hasSessionCookie(): Boolean = sessionCookie.isNotBlank()
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
 
@@ -59,6 +78,7 @@ object GitHubApi {
                 setRequestProperty("User-Agent", USER_AGENT)
                 setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
                 setRequestProperty("Accept-Language", "en")
+                if (sessionCookie.isNotBlank()) setRequestProperty("Cookie", sessionCookie)
                 if (oldEtag != null) setRequestProperty("If-None-Match", oldEtag)
                 connectTimeout = 15_000
                 readTimeout = 25_000
@@ -94,6 +114,13 @@ object GitHubApi {
     }
 
     // ---------------------------------------------------------------- user and repositories
+
+    /** The login name of the signed-in GitHub session, from the github.com home page. */
+    fun getViewerLogin(): String {
+        val html = fetchHtml("$WEB/")
+        return Regex("""<meta name="user-login" content="([^"]*)"""")
+            .find(html)?.groupValues?.get(1)?.trim().orEmpty()
+    }
 
     fun getUser(username: String): GitHubUser {
         val html = fetchHtml("$WEB/${encode(username)}")

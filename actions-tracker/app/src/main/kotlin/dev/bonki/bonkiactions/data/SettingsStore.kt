@@ -45,6 +45,25 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean("notifications", value).apply()
         }
 
+    /** Optional GitHub session cookies, captured from the in-app GitHub sign-in page. */
+    var sessionCookie: String
+        get() = prefs.getString("session_cookie", "") ?: ""
+        set(value) {
+            prefs.edit().putString("session_cookie", value).apply()
+        }
+
+    /** The GitHub login name shown for the saved session; empty when signed out. */
+    var sessionLogin: String
+        get() = prefs.getString("session_login", "") ?: ""
+        set(value) {
+            prefs.edit().putString("session_login", value).apply()
+        }
+
+    /** Removes the saved GitHub session. */
+    fun clearSession() {
+        prefs.edit().remove("session_cookie").remove("session_login").apply()
+    }
+
     /** Last seen run id per "owner/repo", so the worker alerts only on new finished runs. */
     var seenRuns: Map<String, Long>
         get() {

@@ -27,6 +27,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.bonki.bonkiactions.theme.BonkiActionsTheme
+import dev.bonki.bonkiactions.ui.CookieLoginScreen
 import dev.bonki.bonkiactions.ui.HomeScreen
 import dev.bonki.bonkiactions.ui.RepoDetailScreen
 import dev.bonki.bonkiactions.ui.RunDetailScreen
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 var showSettings by rememberSaveable { mutableStateOf(false) }
+                var showLogin by rememberSaveable { mutableStateOf(false) }
                 val permissionLauncher =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                         if (granted) viewModel.setNotificationsEnabled(true)
@@ -70,6 +72,15 @@ class MainActivity : ComponentActivity() {
                     val owner = state.user?.login ?: selectedRepo?.fullName?.substringBefore('/') ?: ""
 
                     when {
+                        showLogin -> {
+                            CookieLoginScreen(
+                                onDone = { cookie ->
+                                    showLogin = false
+                                    viewModel.completeCookieSignIn(cookie)
+                                },
+                                onCancel = { showLogin = false },
+                            )
+                        }
                         selectedRun != null && selectedRepo != null -> {
                             RunDetailScreen(
                                 owner = owner,
@@ -127,6 +138,11 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onRemoveAccount = viewModel::removeAccount,
+                        onSignIn = {
+                            showSettings = false
+                            showLogin = true
+                        },
+                        onSignOut = viewModel::signOutCookie,
                         onDone = { showSettings = false },
                         onDismiss = { showSettings = false },
                     )

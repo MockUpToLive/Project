@@ -113,6 +113,7 @@ class WorkflowCheckWorker(
     override suspend fun doWork(): Result {
         GitHubApi.init(applicationContext)
         val store = SettingsStore(applicationContext)
+        GitHubApi.setSessionCookie(store.sessionCookie)
         if (!store.notificationsEnabled) return Result.success()
         val accounts = store.accounts.take(3)
         val seen = store.seenRuns.toMutableMap()

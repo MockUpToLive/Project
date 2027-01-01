@@ -41,6 +41,9 @@ data class TrackerUiState(
     val showAddAccount: Boolean = false,
     val themeMode: Int = 0,
     val notificationsEnabled: Boolean = false,
+    val sessionLogin: String = "",
+    val signedIn: Boolean = false,
+    val signingIn: Boolean = false,
     val loading: Boolean = false,
     val user: GitHubUser? = null,
     val repos: List<RepoActions> = emptyList(),
@@ -73,6 +76,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         GitHubApi.init(app)
+        GitHubApi.setSessionCookie(store.sessionCookie)
         val savedAccounts = store.accounts
         val savedUser = store.lastUsername.ifBlank { savedAccounts.firstOrNull() ?: "" }
         _state.update {
@@ -81,6 +85,8 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                 usernameInput = savedUser,
                 themeMode = store.themeMode,
                 notificationsEnabled = store.notificationsEnabled,
+                sessionLogin = store.sessionLogin,
+                signedIn = store.sessionCookie.isNotBlank(),
             )
         }
         if (savedUser.isNotBlank()) {
@@ -165,6 +171,42 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     fun onThemeChange(mode: Int) {
         store.themeMode = mode
         _state.update { it.copy(themeMode = mode) }
+    }
+
+    /** Saves the session cookies from the in-app GitHub sign-in and reloads the account. */
+    fun completeCookieSignIn(cookie: String) {
+        val clean = cookie.trim()
+        if (clean.isEmpty()) return
+        _state.update { it.copy(signingIn = true) }
+        viewModelScope.launch {
+            val login =
+                try {
+                    withContext(Dispatchers.IO) {
+                        GitHubApi.setSessionCookie(clean)
+                        GitHubApi.getViewerLogin()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    ""
+                }
+            store.sessionCookie = clean
+            store.sessionLogin = login
+            _state.update {
+                it.copy(signedIn = true, signingIn = false, sessionLogin = login)
+            }
+            val current = _state.value.user?.login ?: _state.value.usernameInput.trim()
+            if (current.isNotEmpty()) loadAccount(current)
+        }
+    }
+
+    /** Forgets the saved GitHub session and returns to public pages. */
+    fun signOutCookie() {
+        store.clearSession()
+        GitHubApi.setSessionCookie("")
+        _state.update { it.copy(signedIn = false, signingIn = false, sessionLogin = "") }
+        val current = _state.value.user?.login ?: _state.value.usernameInput.trim()
+        if (current.isNotEmpty()) loadAccount(current)
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {

@@ -31,6 +31,8 @@ fun SettingsSheet(
     onThemeChange: (Int) -> Unit,
     onNotificationsChange: (Boolean) -> Unit,
     onRemoveAccount: (String) -> Unit,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
     onDone: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -71,11 +73,72 @@ fun SettingsSheet(
                     Column {
                         Text("Public GitHub data only", style = ty.titleSmallEmphasized, color = cs.primary)
                         Text(
-                            "No login or token is needed. The app reads public github.com pages directly, " +
+                            "No login or token is needed. The app reads github.com pages directly, " +
                                 "so there is no API request limit.",
                             style = ty.bodySmall,
                             color = cs.onSurfaceVariant,
                         )
+                    }
+                }
+            }
+
+            // Optional GitHub login with session cookies
+            Text("GitHub login · optional", style = ty.titleSmallEmphasized, color = cs.primary)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = cs.surfaceContainer,
+                contentColor = cs.onSurface,
+            ) {
+                if (state.signedIn) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_key_filled),
+                            contentDescription = null,
+                            tint = cs.primary,
+                        )
+                        Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text(
+                                text = if (state.sessionLogin.isNotBlank()) "Signed in as @${state.sessionLogin}" else "Signed in",
+                                style = ty.titleMedium,
+                                color = cs.onSurface,
+                            )
+                            Text(
+                                "GitHub requests use your session cookie on this device.",
+                                style = ty.bodySmall,
+                                color = cs.onSurfaceVariant,
+                            )
+                        }
+                        TextButton(onClick = onSignOut) {
+                            Text("Sign out", color = cs.error)
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            "Public pages work without login. Sign in to let the app use your GitHub session " +
+                                "cookies, like PebbleTube does. No token is needed.",
+                            style = ty.bodySmall,
+                            color = cs.onSurfaceVariant,
+                        )
+                        Button(
+                            onClick = onSignIn,
+                            enabled = !state.signingIn,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_person_filled),
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 8.dp),
+                            )
+                            Text(if (state.signingIn) "Signing in…" else "Sign in with GitHub", style = ty.labelLargeEmphasized)
+                        }
                     }
                 }
             }
